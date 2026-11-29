@@ -53,11 +53,11 @@ func trackerAt(dir string, t *testing.T) (*displayFallbacks, *clock) {
 }
 
 func connect(f *displayFallbacks, c *clock) bool {
-	return f.observeEvent(msiEvent(hypr.EventMonitorAdded), c.now())
+	return f.observeEvent(msiEvent(hypr.EventMonitorAdded), c.now(), false)
 }
 
 func drop(f *displayFallbacks, c *clock) bool {
-	return f.observeEvent(msiEvent(hypr.EventMonitorRemoved), c.now())
+	return f.observeEvent(msiEvent(hypr.EventMonitorRemoved), c.now(), false)
 }
 
 // bounce is what the MSI does at 144 Hz: connect, then drop a second later.
@@ -81,8 +81,8 @@ func TestFallbackLeavesDisplaysThatStayOnAlone(t *testing.T) {
 		}
 	}
 	// Hyprland's v1 events carry no description and are ignored.
-	f.observeEvent(hypr.Event{Type: hypr.EventMonitorAdded, Value: "DP-2"}, c.now())
-	if f.observeEvent(hypr.Event{Type: hypr.EventMonitorRemoved, Value: "DP-2"}, c.now().Add(time.Second)) {
+	f.observeEvent(hypr.Event{Type: hypr.EventMonitorAdded, Value: "DP-2"}, c.now(), false)
+	if f.observeEvent(hypr.Event{Type: hypr.EventMonitorRemoved, Value: "DP-2"}, c.now().Add(time.Second), false) {
 		t.Fatal("v1 events must be ignored")
 	}
 	connect(f, c)

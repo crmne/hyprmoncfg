@@ -188,3 +188,19 @@ func TestExplicitLuaRootSetsTheWakeDialectWithoutAVersion(t *testing.T) {
 		t.Fatalf("an explicit .lua root should pick the Lua wake directly, got %q", got)
 	}
 }
+
+func TestLinkFlapSleepUsesTheDialectAndNamesOnlyTheRelitDisplay(t *testing.T) {
+	svc, log := newBusyWakeService(t, false, "")
+	svc.sleepDisplays(context.Background(), []string{"HDMI-A-1"})
+	if got := wakeDispatches(t, log); len(got) != 1 || got[0] != "dispatch dpms off HDMI-A-1" {
+		t.Fatalf("a legacy Hyprland should get one targeted DPMS off, got %q", got)
+	}
+
+	svc, log = newBusyWakeService(t, true, "")
+	svc.ensureConfigInclude(context.Background())
+	svc.sleepDisplays(context.Background(), []string{"HDMI-A-1"})
+	want := `dispatch hl.dsp.dpms({ action = "disable", monitor = "HDMI-A-1" })`
+	if got := wakeDispatches(t, log); len(got) != 2 || got[0] != "dispatch dpms off HDMI-A-1" || got[1] != want {
+		t.Fatalf("a rejected legacy DPMS off should be resent in Lua syntax, got %q", got)
+	}
+}

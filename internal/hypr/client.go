@@ -330,6 +330,15 @@ func (c *Client) WakeDisplays(ctx context.Context, luaDispatch bool) error {
 	return c.Dispatch(ctx, "dpms", "on")
 }
 
+// SleepDisplay turns DPMS off for one output, in the dispatcher form of the
+// loaded config like WakeDisplays.
+func (c *Client) SleepDisplay(ctx context.Context, name string, luaDispatch bool) error {
+	if luaDispatch {
+		return c.Dispatch(ctx, fmt.Sprintf("hl.dsp.dpms({ action = %q, monitor = %q })", "disable", name))
+	}
+	return c.Dispatch(ctx, "dpms", "off", name)
+}
+
 // LuaDispatchRejected reports whether a classic dispatch failed because
 // Hyprland reads a Lua config. Hyprland 0.56 wraps `hyprctl dispatch X` as
 // `hl.dispatch(X)`, which a classic dispatcher with arguments does not parse,

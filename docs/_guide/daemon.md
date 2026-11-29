@@ -113,6 +113,17 @@ to answer right after resume. If Hyprland has not answered once since the
 daemon started, the daemon sends the legacy command, and when a Lua-mode
 Hyprland rejects it, it sends the Lua one straight away and keeps using it.
 
+Some monitors drop their link when the lock screen or idle timer turns them
+off, and Hyprland adds them back with DPMS on, which lights the lock screen
+again. When every lit display is one that dropped its link within the last 15
+seconds while the others sleep, the daemon logs
+`display link flap during sleep; keeping displays asleep: <connector>`, turns
+just that display off again, and does not reconcile. The profile is applied at
+the next real wake, such as unlocking. A display that lights up without having
+dropped, because it was just plugged in or you woke the screens, wakes and
+reconciles as before. A drop after the daemon has seen the displays go to sleep
+never marks a display for a gentle wake.
+
 ### Workspaces when a display comes back
 
 When a display turns off, Hyprland moves its workspaces to the others. When it

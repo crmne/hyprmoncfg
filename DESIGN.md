@@ -275,6 +275,11 @@ condition. The same holds when the profile itself turns the internal screen off:
 with no external showing a picture, the daemon keeps a connected internal screen
 on until one does. The saved profile is not changed. Distinguish intentional DPMS sleep from a failed wake before starting
 recovery. Keep the machine's sleep and lock policy intact.
+A display that drops its link in standby comes back lit only because the
+compositor starts a re-added output with DPMS on. That relight is a link flap,
+not a wake: the daemon turns that display off again and defers reconciliation
+to the next real wake. A display lit without a preceding drop, a new connection
+or the user asking for light, still wakes and reconciles.
 
 Enabling a previously disabled connected display includes waking that output.
 The shared apply engine sends targeted DPMS wake requests only after the output

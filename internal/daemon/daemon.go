@@ -410,6 +410,7 @@ func (s *Service) Run(ctx context.Context) error {
 
 	pending := false
 	wakeRetries := 0
+	flaps := newLinkFlaps()
 	requestWake := func() {
 		s.wakeDisplays(ctx)
 		wakeRetries = wakeRetryLimit
@@ -534,7 +535,10 @@ func (s *Service) Run(ctx context.Context) error {
 				s.cfg.LaptopToggle.Reset()
 			}
 			s.cfg.Logf("monitor event received: %s connector=%s", ev.Type, name)
-			if s.fallbacks.observeEvent(ev, time.Now()) {
+			if ev.Type == hypr.EventMonitorRemoved {
+				flaps.Removed(name, time.Now())
+			}
+			if s.fallbacks.observeEvent(ev, time.Now(), displayGuard.sleeping) {
 				reason = fallbackTriggerPrefix + reason
 			}
 			armSettle()
@@ -573,10 +577,12 @@ func (s *Service) Run(ctx context.Context) error {
 				pending = false
 				settlingAfterWake = false
 				endWakeRequest()
+				flaps.Reset()
 				stopDebounce()
 				continue
 			}
 			s.cfg.Logf("resumed from sleep; waking displays")
+			flaps.Reset()
 			s.cfg.LaptopToggle.Reset()
 			s.refreshLidState(ctx)
 			requestWake()
@@ -605,6 +611,7 @@ func (s *Service) Run(ctx context.Context) error {
 					// Opening the lid is an explicit ask for light. Wake the
 					// displays instead of waiting for a keypress to do it.
 					requestWake()
+					flaps.Reset()
 					if displayGuard.sleeping {
 						displayGuard.sleeping = false
 						settlingAfterWake = true
@@ -680,6 +687,21 @@ func (s *Service) Run(ctx context.Context) error {
 				deferForDisplaySleep("")
 				continue
 			case displaySleepExited:
+				if !s.wakeRequested.Load() {
+					if relit, ok := flaps.RelitDuringSleep(monitors, time.Now()); ok {
+						// The output dropped its link in standby and Hyprland
+						// lit it again on re-adding it. Nobody asked for light:
+						// put it back to sleep and keep the reconciliation
+						// deferred until a real wake, which applies the profile.
+						flaps.Consume(relit)
+						displayGuard.sleeping = true
+						s.cfg.Logf("display link flap during sleep; keeping displays asleep: %s", strings.Join(relit, ", "))
+						s.sleepDisplays(ctx, relit)
+						deferForDisplaySleep("")
+						continue
+					}
+				}
+				flaps.Reset()
 				s.cfg.LaptopToggle.Reset()
 				settlingAfterWake = true
 				s.cfg.Logf("display wake detected; waiting %s for monitors to settle", s.cfg.WakeSettle)
@@ -871,12 +893,37 @@ func (s *Service) refreshLidState(ctx context.Context) {
 func (s *Service) wakeDisplays(ctx context.Context) {
 	wakeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+	err := s.dispatchDPMS(wakeCtx, "wake", func(lua bool) error {
+		return s.client.WakeDisplays(wakeCtx, lua)
+	})
+	if err != nil {
+		s.cfg.Logf("could not wake displays: %v", err)
+	}
+}
 
-	// Ask briefly and keep the rest of the budget for the wake itself. Without
-	// an answer, use the dialect seen last: guessing legacy sends Lua-mode
-	// Hyprland a command it rejects, and the displays stay dark.
+// sleepDisplays turns DPMS back off for outputs that came back lit only
+// because their link dropped while the displays slept. Only those outputs are
+// named, so a display the user woke in the meantime is left alone.
+func (s *Service) sleepDisplays(ctx context.Context, names []string) {
+	sleepCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	for _, name := range names {
+		err := s.dispatchDPMS(sleepCtx, "sleep", func(lua bool) error {
+			return s.client.SleepDisplay(sleepCtx, name, lua)
+		})
+		if err != nil {
+			s.cfg.Logf("could not put %s back to sleep: %v", name, err)
+		}
+	}
+}
+
+// dispatchDPMS sends a DPMS dispatch in the syntax Hyprland accepts.
+func (s *Service) dispatchDPMS(ctx context.Context, what string, dispatch func(lua bool) error) error {
+	// Ask briefly and keep the rest of the budget for the dispatch itself.
+	// Without an answer, use the dialect seen last: guessing legacy sends
+	// Lua-mode Hyprland a command it rejects, and the displays stay dark.
 	luaDispatch := s.luaDialect.Load()
-	versionCtx, cancelVersion := context.WithTimeout(wakeCtx, s.cfg.QueryTimeout)
+	versionCtx, cancelVersion := context.WithTimeout(ctx, s.cfg.QueryTimeout)
 	info, err := s.client.Version(versionCtx)
 	cancelVersion()
 	if err == nil && info.Version != "" {
@@ -885,18 +932,16 @@ func (s *Service) wakeDisplays(ctx context.Context) {
 			s.luaDialect.Store(luaDispatch)
 		}
 	}
-	err = s.client.WakeDisplays(wakeCtx, luaDispatch)
+	err = dispatch(luaDispatch)
 	// With no dialect seen yet (Hyprland was too busy at startup and again
 	// now), the guess is legacy. Lua-mode Hyprland says so when it rejects
-	// that; resend the Lua form and remember it for the next wake.
+	// that; resend the Lua form and remember it for the next dispatch.
 	if !luaDispatch && hypr.LuaDispatchRejected(err) {
-		s.cfg.Logf("Hyprland rejected the legacy wake command; retrying with Lua syntax")
+		s.cfg.Logf("Hyprland rejected the legacy %s command; retrying with Lua syntax", what)
 		s.luaDialect.Store(true)
-		err = s.client.WakeDisplays(wakeCtx, true)
+		err = dispatch(true)
 	}
-	if err != nil {
-		s.cfg.Logf("could not wake displays: %v", err)
-	}
+	return err
 }
 
 var errWriterBusy = errors.New("display writer is busy")

@@ -148,8 +148,9 @@ func fallbackKey(description string) string {
 // when that calls for a new rule while the display is gone: a first drop at
 // the saved settings asks for a gentle wake from now on, and a drop right after
 // the switch from a gentle wake asks for a gentler setting. Only Hyprland's v2
-// events name the display, so the v1 duplicate is ignored.
-func (f *displayFallbacks) observeEvent(ev hypr.Event, now time.Time) bool {
+// events name the display, so the v1 duplicate is ignored. A drop while the
+// displays sleep is bookkeeping only.
+func (f *displayFallbacks) observeEvent(ev hypr.Event, now time.Time, sleeping bool) bool {
 	parts := strings.SplitN(ev.Value, ",", 3)
 	if len(parts) != 3 {
 		return false
@@ -173,6 +174,12 @@ func (f *displayFallbacks) observeEvent(ev hypr.Event, now time.Time) bool {
 		delete(f.connectedAt, key)
 		delete(f.switchedAt, key)
 		delete(f.settled, key)
+		if sleeping {
+			// A drop while the displays sleep is the link going down in
+			// standby, an input scan or an unplug, not a display that cannot
+			// hold its settings.
+			return false
+		}
 		entry := f.active[key]
 		if wasSwitched && now.Sub(switched) <= fallbackShortConnection &&
 			entry.Step == profile.FallbackNone && entry.Saved != "" {
