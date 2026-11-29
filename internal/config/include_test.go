@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,17 +28,202 @@ func readConfig(t *testing.T, path string) string {
 	return string(content)
 }
 
-func TestIncludeLineStaysShortWhenTheConfigHomeIsTheUsualOne(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", "")
-	t.Setenv("HOME", "/home/someone")
+const (
+	longLuaInclude  = `do local path = (os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config") .. "/hypr/hyprmoncfg-monitors.lua"; local file = io.open(path, "r"); if file then file:close(); dofile(path) end end`
+	shortLuaInclude = `do local path = os.getenv("HOME") .. "/.config/hypr/hyprmoncfg-monitors.lua"; local file = io.open(path, "r"); if file then file:close(); dofile(path) end end`
+)
 
-	lua := IncludeLine(HyprConfigLua, "/home/someone/.config/hypr/hyprmoncfg-monitors.lua")
-	if lua != `do local path = os.getenv("HOME") .. "/.config/hypr/hyprmoncfg-monitors.lua"; local file = io.open(path, "r"); if file then file:close(); dofile(path) end end` {
-		t.Fatalf("expected the short form, got %q", lua)
+// The daemon often starts before the session exports XDG_CONFIG_HOME, while a
+// terminal has it. Both must write the same line, or each rewrites the other's
+// include forever (issue #137).
+func TestIncludeLineDoesNotDependOnTheWritersEnvironment(t *testing.T) {
+	t.Setenv("HOME", "/home/someone")
+	target := "/home/someone/.config/hypr/hyprmoncfg-monitors.lua"
+	legacyTarget := "/home/someone/.config/hypr/hyprmoncfg-monitors.conf"
+
+	t.Setenv("XDG_CONFIG_HOME", "")
+	withoutLua, withoutLegacy := IncludeLine(HyprConfigLua, target), IncludeLine(HyprConfigLegacy, legacyTarget)
+	t.Setenv("XDG_CONFIG_HOME", "/home/someone/.config")
+	withLua, withLegacy := IncludeLine(HyprConfigLua, target), IncludeLine(HyprConfigLegacy, legacyTarget)
+
+	if withoutLua != longLuaInclude || withLua != longLuaInclude {
+		t.Fatalf("expected the same Lua include either way, got %q and %q", withoutLua, withLua)
+	}
+	if withoutLegacy != "source = ~/.config/hypr/hyprmoncfg-monitors.conf" || withLegacy != withoutLegacy {
+		t.Fatalf("expected the same legacy include either way, got %q and %q", withoutLegacy, withLegacy)
+	}
+}
+
+// Someone who really moved their config home still needs a line that reaches
+// the file hyprmoncfg wrote.
+func TestIncludeLineFollowsAMovedConfigHome(t *testing.T) {
+	t.Setenv("HOME", "/home/someone")
+	t.Setenv("XDG_CONFIG_HOME", "/home/someone/dotfiles/config")
+
+	lua := IncludeLine(HyprConfigLua, "/home/someone/dotfiles/config/hypr/hyprmoncfg-monitors.lua")
+	if lua != longLuaInclude {
+		t.Fatalf("expected the include to resolve through XDG_CONFIG_HOME, got %q", lua)
+	}
+
+	// hyprlang does not expand environment variables in source, so a legacy
+	// include names the target from the home directory instead of ~/.config.
+	legacy := IncludeLine(HyprConfigLegacy, "/home/someone/dotfiles/config/hypr/hyprmoncfg-monitors.conf")
+	if legacy != "source = ~/dotfiles/config/hypr/hyprmoncfg-monitors.conf" {
+		t.Fatalf("legacy include = %q", legacy)
+	}
+
+	t.Setenv("XDG_CONFIG_HOME", "/data/config")
+	outside := IncludeLine(HyprConfigLegacy, "/data/config/hypr/hyprmoncfg-monitors.conf")
+	if outside != "source = /data/config/hypr/hyprmoncfg-monitors.conf" {
+		t.Fatalf("legacy include outside the home = %q", outside)
+	}
+}
+
+// Both spellings older versions wrote already load the target, so neither the
+// daemon nor the CLI may touch a config that has one settled at its end.
+func TestEnsureIncludedLeavesEitherOlderLuaFormAlone(t *testing.T) {
+	target := "/home/someone/.config/hypr/hyprmoncfg-monitors.lua"
+	for form, existing := range map[string]string{"long": longLuaInclude, "short": shortLuaInclude} {
+		for _, xdg := range []string{"", "/home/someone/.config"} {
+			t.Run(fmt.Sprintf("%s form, XDG_CONFIG_HOME=%q", form, xdg), func(t *testing.T) {
+				t.Setenv("HOME", "/home/someone")
+				t.Setenv("XDG_CONFIG_HOME", xdg)
+				original := "require(\"default.hypr.omarchy\")\n\n" + includeComment(HyprConfigLua) + "\n" + existing + "\n"
+				path := writeConfig(t, original)
+
+				result, err := EnsureIncluded(path, HyprConfigLua, target)
+				if err != nil {
+					t.Fatalf("EnsureIncluded: %v", err)
+				}
+				if result.Changed() || result.Written != nil {
+					t.Fatalf("expected a settled config to be left alone, got %+v", result)
+				}
+				if result.Line != existing {
+					t.Fatalf("expected the line as it appears, got %q", result.Line)
+				}
+				if got := readConfig(t, path); got != original {
+					t.Fatalf("config was rewritten:\n%s", got)
+				}
+			})
+		}
+	}
+}
+
+// When the include has to move anyway, it moves as the current form, once, and
+// then stays put whichever environment the next writer has.
+func TestEnsureIncludedMigratesAnOlderFormOnceWhenItMoves(t *testing.T) {
+	t.Setenv("HOME", "/home/someone")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	target := "/home/someone/.config/hypr/hyprmoncfg-monitors.lua"
+	path := writeConfig(t, "require(\"hypr.monitors\")\n"+includeComment(HyprConfigLua)+"\n"+shortLuaInclude+"\nrequire(\"default.hypr.toggles\")\n")
+
+	result, err := EnsureIncluded(path, HyprConfigLua, target)
+	if err != nil {
+		t.Fatalf("EnsureIncluded: %v", err)
+	}
+	if !result.MovedLast || result.Added {
+		t.Fatalf("expected the include to be moved, got %+v", result)
+	}
+	content := readConfig(t, path)
+	if strings.Contains(content, shortLuaInclude) || strings.Count(content, longLuaInclude) != 1 {
+		t.Fatalf("expected exactly one include in the current form, got:\n%s", content)
+	}
+	if !strings.HasSuffix(content, longLuaInclude+"\n") {
+		t.Fatalf("expected the include to end up last, got:\n%s", content)
+	}
+
+	for _, xdg := range []string{"/home/someone/.config", "", "/home/someone/.config"} {
+		t.Setenv("XDG_CONFIG_HOME", xdg)
+		again, err := EnsureIncluded(path, HyprConfigLua, target)
+		if err != nil {
+			t.Fatalf("EnsureIncluded with XDG_CONFIG_HOME=%q: %v", xdg, err)
+		}
+		if again.Changed() || readConfig(t, path) != content {
+			t.Fatalf("XDG_CONFIG_HOME=%q rewrote a settled config: %+v", xdg, again)
+		}
+	}
+}
+
+// Two writers that disagree about XDG_CONFIG_HOME, taking turns on a fresh
+// config, write it exactly once between them.
+func TestEnsureIncludedSettlesAcrossAlternatingWriters(t *testing.T) {
+	t.Setenv("HOME", "/home/someone")
+	target := "/home/someone/.config/hypr/hyprmoncfg-monitors.lua"
+	path := writeConfig(t, "require(\"default.hypr.omarchy\")\n")
+
+	writes := 0
+	for i := 0; i < 6; i++ {
+		xdg := ""
+		if i%2 == 1 {
+			xdg = "/home/someone/.config"
+		}
+		t.Setenv("XDG_CONFIG_HOME", xdg)
+		result, err := EnsureIncluded(path, HyprConfigLua, target)
+		if err != nil {
+			t.Fatalf("EnsureIncluded: %v", err)
+		}
+		if result.Changed() {
+			writes++
+		}
+	}
+	if writes != 1 {
+		t.Fatalf("expected one write in total, got %d:\n%s", writes, readConfig(t, path))
+	}
+}
+
+// A moved config home makes the $HOME/.config spelling point at the wrong
+// file, so it must be replaced rather than accepted.
+func TestEnsureIncludedReplacesAShortFormThatMissesAMovedConfigHome(t *testing.T) {
+	t.Setenv("HOME", "/home/someone")
+	t.Setenv("XDG_CONFIG_HOME", "/home/someone/dotfiles/config")
+	target := "/home/someone/dotfiles/config/hypr/hyprmoncfg-monitors.lua"
+	path := writeConfig(t, "require(\"default.hypr.omarchy\")\n\n"+includeComment(HyprConfigLua)+"\n"+shortLuaInclude+"\n")
+
+	result, err := EnsureIncluded(path, HyprConfigLua, target)
+	if err != nil {
+		t.Fatalf("EnsureIncluded: %v", err)
+	}
+	if !result.Changed() {
+		t.Fatal("expected the stale include to be replaced")
+	}
+	content := readConfig(t, path)
+	if strings.Contains(content, shortLuaInclude) || !strings.HasSuffix(content, longLuaInclude+"\n") {
+		t.Fatalf("expected only the current include, got:\n%s", content)
+	}
+}
+
+func TestEnsureIncludedLegacyStaysPutAcrossEnvironmentsAndKeepsAbsoluteForm(t *testing.T) {
+	t.Setenv("HOME", "/home/someone")
+	target := "/home/someone/.config/hypr/hyprmoncfg-monitors.conf"
+	path := writeConfig(t, "source = ~/.config/hypr/monitors.conf\n")
+
+	if _, err := EnsureIncluded(path, HyprConfigLegacy, target); err != nil {
+		t.Fatalf("EnsureIncluded: %v", err)
+	}
+	content := readConfig(t, path)
+	for _, xdg := range []string{"", "/home/someone/.config"} {
+		t.Setenv("XDG_CONFIG_HOME", xdg)
+		if result, err := EnsureIncluded(path, HyprConfigLegacy, target); err != nil || result.Changed() {
+			t.Fatalf("XDG_CONFIG_HOME=%q: %+v, %v", xdg, result, err)
+		}
+	}
+	if readConfig(t, path) != content {
+		t.Fatal("settled legacy config was rewritten")
+	}
+
+	// An absolute source an older version wrote also loads the target.
+	absolute := "source = ~/.config/hypr/monitors.conf\n\n" + includeComment(HyprConfigLegacy) + "\nsource = " + target + "\n"
+	path = writeConfig(t, absolute)
+	if result, err := EnsureIncluded(path, HyprConfigLegacy, target); err != nil || result.Changed() {
+		t.Fatalf("absolute legacy include: %+v, %v", result, err)
+	}
+	if readConfig(t, path) != absolute {
+		t.Fatal("absolute legacy include was rewritten")
 	}
 }
 
 func TestIncludeLineResolvesTheHomeAtLoadTime(t *testing.T) {
+	t.Setenv("HOME", "/home/someone")
 	t.Setenv("XDG_CONFIG_HOME", "/home/someone/.config")
 
 	lua := IncludeLine(HyprConfigLua, "/home/someone/.config/hypr/hyprmoncfg-monitors.lua")
@@ -139,6 +325,7 @@ func TestEnsureIncludedMovesItselfBackToTheEnd(t *testing.T) {
 }
 
 func TestEnsureIncludedHandlesLegacyConfigs(t *testing.T) {
+	t.Setenv("HOME", "/home/someone")
 	t.Setenv("XDG_CONFIG_HOME", "/home/someone/.config")
 	target := "/home/someone/.config/hypr/hyprmoncfg-monitors.conf"
 	path := writeConfig(t, "source = ~/.config/hypr/monitors.conf\n")

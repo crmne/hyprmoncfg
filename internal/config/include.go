@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -61,18 +62,25 @@ func EnsureIncluded(rootPath string, format HyprConfigFormat, targetPath string)
 		return result, fmt.Errorf("read %s: %w", rootPath, err)
 	}
 
+	accepted := equivalentIncludeLines(format, targetPath)
 	lines := strings.Split(string(content), "\n")
 	kept := make([]string, 0, len(lines))
 	hadInclude := false
 	afterComment := false
+	existing := ""
 	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		isAccepted := slices.Contains(accepted, trimmed)
 		switch {
 		// A target named without "hyprmoncfg" is still ours when the line is
 		// exactly our include, or follows our comment.
-		case isHyprmoncfgInclude(line, format) || strings.TrimSpace(line) == result.Line ||
+		case isHyprmoncfgInclude(line, format) || isAccepted ||
 			afterComment && isIncludeLine(line, format):
 			hadInclude = true
 			afterComment = false
+			if isAccepted {
+				existing = trimmed
+			}
 		case isHyprmoncfgComment(line):
 			afterComment = true
 		default:
@@ -82,7 +90,18 @@ func EnsureIncluded(rootPath string, format HyprConfigFormat, targetPath string)
 	}
 
 	body := strings.TrimRight(strings.Join(kept, "\n"), "\n")
-	desired := body + "\n\n" + includeComment(format) + "\n" + result.Line + "\n"
+	settled := func(line string) string {
+		return body + "\n\n" + includeComment(format) + "\n" + line + "\n"
+	}
+	// An older hyprmoncfg may have spelled the include another way that still
+	// loads this target. Leave it alone when it is already settled, so an
+	// upgrade, or a writer with a different environment, does not rewrite the
+	// root config for nothing. Any rewrite for another reason migrates it.
+	if existing != "" && settled(existing) == string(content) {
+		result.Line = existing
+		return result, nil
+	}
+	desired := settled(result.Line)
 	if desired == string(content) {
 		return result, nil
 	}
@@ -208,10 +227,18 @@ func includeComment(format HyprConfigFormat) string {
 // Lua uses dofile rather than require: require depends on package.path, which
 // Hyprland does not set up, and caches its result, which would keep a reload
 // from re-applying the layout.
+//
+// The text never depends on whether XDG_CONFIG_HOME happens to be set in the
+// process writing it. The daemon often starts before the session exports it
+// while a terminal has it, and a line that changed with it had each of them
+// rewrite the other's include on every run (issue #137).
 func IncludeLine(format HyprConfigFormat, targetPath string) string {
 	if format == HyprConfigLegacy {
-		if relative, ok := configHomeRelative(targetPath); ok {
-			return "source = ~/.config/" + relative
+		// A source line resolves no environment variable at load time, so name
+		// the target from the home directory, which is the same for every
+		// writer, rather than from ~/.config, which misses a moved config home.
+		if relative, ok := pathBelow(homeDir(), targetPath); ok {
+			return "source = ~/" + relative
 		}
 		return "source = " + targetPath
 	}
@@ -220,15 +247,34 @@ func IncludeLine(format HyprConfigFormat, targetPath string) string {
 	if !ok {
 		return guardedLuaInclude(luaQuote(targetPath))
 	}
-	// Spelling out XDG_CONFIG_HOME only earns its noise when it is actually
-	// set. Everywhere else the config home is ~/.config, and the short form
-	// says the same thing.
-	if os.Getenv("XDG_CONFIG_HOME") == "" {
-		return guardedLuaInclude(fmt.Sprintf(`os.getenv("HOME") .. %s`, luaQuote("/.config/"+relative)))
-	}
+	// Hyprland finds its own config through XDG_CONFIG_HOME, falling back to
+	// ~/.config, so resolving the target the same way at load time keeps it
+	// beside the root config Hyprland actually loaded.
 	return guardedLuaInclude(fmt.Sprintf(
 		`(os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config") .. %s`,
 		luaQuote("/"+relative)))
+}
+
+// equivalentIncludeLines lists the includes that load targetPath, the one
+// IncludeLine writes first. The rest are spellings older versions wrote: a Lua
+// include named from $HOME/.config when the writer had no XDG_CONFIG_HOME, and
+// a legacy source by absolute path.
+func equivalentIncludeLines(format HyprConfigFormat, targetPath string) []string {
+	lines := []string{IncludeLine(format, targetPath)}
+	if format == HyprConfigLegacy {
+		if absolute := "source = " + targetPath; absolute != lines[0] {
+			lines = append(lines, absolute)
+		}
+		return lines
+	}
+	home := homeDir()
+	if relative, ok := pathBelow(filepath.Join(home, ".config"), targetPath); ok && home != "" {
+		short := guardedLuaInclude(fmt.Sprintf(`os.getenv("HOME") .. %s`, luaQuote("/.config/"+relative)))
+		if short != lines[0] {
+			lines = append(lines, short)
+		}
+	}
+	return lines
 }
 
 func guardedLuaInclude(pathExpression string) string {
@@ -243,15 +289,30 @@ func guardedLuaInclude(pathExpression string) string {
 func configHomeRelative(targetPath string) (string, bool) {
 	configHome := os.Getenv("XDG_CONFIG_HOME")
 	if configHome == "" {
-		home, err := os.UserHomeDir()
-		if err != nil || home == "" {
+		home := homeDir()
+		if home == "" {
 			return "", false
 		}
 		configHome = filepath.Join(home, ".config")
 	}
+	return pathBelow(configHome, targetPath)
+}
 
-	relative, err := filepath.Rel(configHome, targetPath)
-	if err != nil || strings.HasPrefix(relative, "..") || filepath.IsAbs(relative) {
+func homeDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return home
+}
+
+// pathBelow reports targetPath relative to dir, when it lies inside it.
+func pathBelow(dir string, targetPath string) (string, bool) {
+	if dir == "" || !filepath.IsAbs(targetPath) {
+		return "", false
+	}
+	relative, err := filepath.Rel(dir, targetPath)
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, "../") || filepath.IsAbs(relative) {
 		return "", false
 	}
 	return filepath.ToSlash(relative), true

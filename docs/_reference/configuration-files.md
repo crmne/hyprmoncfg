@@ -143,7 +143,7 @@ The Lua include resolves its own path at load time:
 dofile((os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr/hyprmoncfg-monitors.lua")
 ```
 
-so the same config works under a different user, a different home, or a dotfile repo shared between machines. Legacy configs get `source = ~/.config/hypr/hyprmoncfg-monitors.conf`. If your Hyprland config is managed by a dotfile tool, keep that line in your source copy so the two do not keep undoing each other.
+so the same config works under a different user, a different home, or a dotfile repo shared between machines. The line is the same whether or not `XDG_CONFIG_HOME` is set where hyprmoncfg runs, so the daemon and a terminal agree on it. An include written by an older version, such as `dofile(os.getenv("HOME") .. "/.config/hypr/hyprmoncfg-monitors.lua")`, is left alone while it still loads the file last. Legacy configs get `source = ~/.config/hypr/hyprmoncfg-monitors.conf`, named from your home directory so it does not depend on `XDG_CONFIG_HOME` either; a target outside your home directory is named by its absolute path. If your Hyprland config is managed by a dotfile tool, keep that line in your source copy so the two do not keep undoing each other.
 
 For Lua configs, hyprmoncfg reloads Hyprland and asks the active Lua state to confirm that the generated monitor file actually ran. If it did not, hyprmoncfg restores the previous file (or removes a newly created one) and reloads again. This works with `require`, `pcall`, `dofile`, custom `package.path` values, and computed include paths because Hyprland loads the real config itself.
 
