@@ -3310,7 +3310,11 @@ func daemonReachable(ctx context.Context, client *ipc.Client) daemonProbe {
 	defer cancel()
 	document, err := client.Status(probeCtx)
 	if err != nil {
-		return daemonProbe{unknown: isTimeout(err) || errors.Is(err, ipc.ErrCompositorBusy)}
+		// A daemon that answers with an error is alive on this connection.
+		// Replacing the connection would orphan any preview it owns, so a
+		// panel would offer Keep for a preview this TUI is still confirming.
+		var reply *ipc.ResponseError
+		return daemonProbe{unknown: isTimeout(err) || errors.Is(err, ipc.ErrCompositorBusy) || errors.As(err, &reply)}
 	}
 	probe := daemonProbe{
 		ok:              true,
@@ -3348,7 +3352,8 @@ func redialDaemon(ctx context.Context) *ipc.Client {
 
 	probeCtx, probeCancel := context.WithTimeout(ctx, daemonProbeTimeout)
 	defer probeCancel()
-	if _, err := client.Status(probeCtx); err != nil && !errors.Is(err, ipc.ErrCompositorBusy) {
+	var reply *ipc.ResponseError
+	if _, err := client.Status(probeCtx); err != nil && !errors.Is(err, ipc.ErrCompositorBusy) && !errors.As(err, &reply) {
 		_ = client.Close()
 		return nil
 	}

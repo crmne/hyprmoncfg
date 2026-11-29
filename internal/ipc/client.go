@@ -313,5 +313,6 @@ func decodeResponseError(responseErr *ResponseError) error {
 		}
 		return fmt.Errorf("%w: %s", ErrCompositorBusy, responseErr.Message)
 	}
-	return fmt.Errorf("%s", responseErr.Message)
+	reply := *responseErr
+	return &reply
 }

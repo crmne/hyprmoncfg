@@ -525,6 +525,14 @@ func (s *Service) resolvePreviewProfile(params ipc.PreviewParams) (profile.Profi
 }
 
 func (s *Service) ownedPending(owner string, id string) (*pendingTransaction, error) {
+	reclaimed := false
+	defer func() {
+		// Observers were told the preview was theirs to adopt. Tell them it is
+		// not any more, or they keep offering a Keep the daemon will refuse.
+		if reclaimed {
+			s.signalChange()
+		}
+	}()
 	s.pendingMu.Lock()
 	defer s.pendingMu.Unlock()
 	if s.pending == nil {
@@ -535,6 +543,7 @@ func (s *Service) ownedPending(owner string, id string) (*pendingTransaction, er
 	}
 	if s.pending.owner == "" {
 		s.pending.owner = owner
+		reclaimed = true
 		s.cfg.Logf("profile preview %q reclaimed by replacement client", s.pending.profile.Name)
 	}
 	if s.pending.owner != owner {

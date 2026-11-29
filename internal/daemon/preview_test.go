@@ -124,3 +124,47 @@ func TestPreviewOwnershipAndSafetyRollback(t *testing.T) {
 		})
 	}
 }
+
+// Observers adopt a preview only while the daemon reports it reclaimable, so
+// reclaiming it has to be announced, or they keep offering a Keep the daemon
+// refuses with "interactive preview belongs to another client".
+func TestReclaimedPreviewIsAnnouncedAsOwned(t *testing.T) {
+	const state = `[{"name":"eDP-1","width":1920,"height":1080,"refreshRate":60,"scale":1,"dpmsStatus":true}]`
+	env := newApplyBestTestEnvWithMonitors(t, state, state)
+	svc := New(env.client, env.store, Config{MonitorsConf: env.monitorsConfPath, HyprConfig: env.hyprlandConfigPath})
+	t.Cleanup(func() { _ = svc.Shutdown() })
+	monitors, err := env.client.Monitors(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := profile.FromMonitors("Laptop", monitors)
+	transaction, err := svc.Preview("tui", ipc.PreviewParams{Profile: &target, TimeoutSeconds: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Disconnect("tui")
+	notified := 0
+	svc.SetNotifier(func() { notified++ })
+	if _, err := svc.ownedPending("tui-reconnected", transaction.ID); err != nil {
+		t.Fatal(err)
+	}
+	if notified != 1 {
+		t.Fatalf("reclaim notified observers %d times, want 1", notified)
+	}
+	document, err := svc.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if document.Daemon.Preview == nil || document.Daemon.Preview.Reclaimable {
+		t.Fatal("a reclaimed preview is still offered to other clients")
+	}
+	if _, err := svc.ownedPending("tui-reconnected", transaction.ID); err != nil {
+		t.Fatal(err)
+	}
+	if notified != 1 {
+		t.Fatal("an owner settling its own preview announced a reclaim")
+	}
+	if err := svc.Confirm("guard", ipc.TransactionParams{TransactionID: transaction.ID}); err == nil {
+		t.Fatal("another client confirmed a reclaimed preview")
+	}
+}

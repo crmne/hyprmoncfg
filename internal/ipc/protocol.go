@@ -89,6 +89,15 @@ type ResponseError struct {
 	Data    map[string]any `json:"data,omitempty"`
 }
 
+// Error makes a decoded reply usable as an error. A caller that finds one with
+// errors.As knows the daemon answered, so the connection is still alive.
+func (e *ResponseError) Error() string {
+	if e == nil {
+		return ""
+	}
+	return e.Message
+}
+
 type PreviewParams struct {
 	Profile        *profile.Profile `json:"profile,omitempty"`
 	ProfileName    string           `json:"profile_name,omitempty"`

@@ -13,6 +13,10 @@ import (
 )
 
 func replyBusyThenReady(conn net.Conn) error {
+	return replyThenReady(conn, &ipc.ResponseError{Code: "compositor_busy", Message: ipc.ErrCompositorBusy.Error()})
+}
+
+func replyThenReady(conn net.Conn, first *ipc.ResponseError) error {
 	defer conn.Close()
 	if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
 		return err
@@ -28,7 +32,7 @@ func replyBusyThenReady(conn net.Conn) error {
 		}
 		response := ipc.Response{Type: "response", ProtocolVersion: 1, ID: request.ID}
 		if busy {
-			response.Error = &ipc.ResponseError{Code: "compositor_busy", Message: ipc.ErrCompositorBusy.Error()}
+			response.Error = first
 		} else {
 			response.Result = json.RawMessage(`{"version":"test","daemon":{"running":true}}`)
 		}
@@ -85,6 +89,33 @@ func TestRedialKeepsDaemonThatRepliesBusy(t *testing.T) {
 	defer client.Close()
 	if probe := daemonReachable(ctx, client); !probe.ok || probe.unknown {
 		t.Fatalf("redialed connection did not recover: running=%t unknown=%t", probe.ok, probe.unknown)
+	}
+	if err := <-completed; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Issue omarchy-hyprmoncfg#54: a status read can fail on the daemon side, for
+// example when hyprctl errors mid-modeset during a preview. The daemon still
+// answered on this connection, which owns the TUI's preview. Treating that as
+// a dead connection redialed and closed it, so the daemon marked the preview
+// reclaimable and the panel offered a Keep it could not perform.
+func TestDaemonErrorReplyRetainsConnection(t *testing.T) {
+	clientConn, serverConn := net.Pipe()
+	defer clientConn.Close()
+	defer serverConn.Close()
+	completed := make(chan error, 1)
+	go func() {
+		completed <- replyThenReady(serverConn, &ipc.ResponseError{Code: "operation_failed", Message: "hyprctl monitors: exit status 1"})
+	}()
+	client := ipc.NewClient(clientConn)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if probe := daemonReachable(ctx, client); probe.ok || !probe.unknown {
+		t.Fatalf("daemon error reply was classified as a lost connection: running=%t unknown=%t", probe.ok, probe.unknown)
+	}
+	if probe := daemonReachable(ctx, client); !probe.ok || probe.unknown {
+		t.Fatalf("same connection did not recover: running=%t unknown=%t", probe.ok, probe.unknown)
 	}
 	if err := <-completed; err != nil {
 		t.Fatal(err)
