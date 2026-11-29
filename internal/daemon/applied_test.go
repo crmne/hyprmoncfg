@@ -161,7 +161,8 @@ func TestOpeningTheLidRematchesInsteadOfKeepingTheClosedLayout(t *testing.T) {
 	svc := New(env.client, env.store, Config{MonitorsConf: env.monitorsConfPath, HyprConfig: env.hyprlandConfigPath})
 	svc.lastProfile, svc.lastMonitorSet = clamshell, profile.MonitorSetHash(closed)
 	svc.applied = rememberApplied(clamshell, closed)
-	svc.lastLidState, svc.lidState = lid.Closed, lid.Open
+	svc.lastLidState = lid.Closed
+	svc.setLidState(lid.Open)
 	if err := svc.applyBest(context.Background()); err != nil {
 		t.Fatal(err)
 	}

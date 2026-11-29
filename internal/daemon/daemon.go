@@ -98,11 +98,11 @@ type Service struct {
 	lastProfile    profile.Profile
 	lastMonitorSet string
 	lastLidState   lid.State
-	lidState       lid.State
-	// lidClosed mirrors lidState for readers outside the event loop, such
-	// as status requests, which score profiles with the lid in mind.
-	lidClosed    atomic.Bool
-	lidSupported bool
+	// The lid fields are written by the event loop and read by IPC handlers
+	// that apply or score profiles while the loop runs, so they are atomic
+	// rather than guarded by writeMu, which the loop must not wait on.
+	lidState     atomicLidState
+	lidSupported atomic.Bool
 
 	readLid      func(context.Context) (lid.State, error)
 	watchLid     func(context.Context, time.Duration) (<-chan lid.State, <-chan error)
@@ -229,7 +229,6 @@ func New(client *hypr.Client, store *profile.Store, cfg Config) *Service {
 		workspaces:   newWorkspaceMemory(),
 		rotation:     newAutoRotation(cfg.ConfigDir, cfg.Logf),
 		staleCRTC:    &staleCRTCRecovery{now: time.Now, away: staleCRTCConsoleAway, returnWait: staleCRTCConsoleReturn},
-		lidState:     lid.Unknown,
 		readLid:      lid.ReadState,
 		watchLid:     lid.Watch,
 		watchSuspend: suspend.Watch,
@@ -267,7 +266,7 @@ func (s *Service) Run(ctx context.Context) error {
 	if state, err := s.readLid(ctx); err != nil {
 		s.cfg.Logf("lid events disabled: %v", err)
 	} else {
-		s.lidSupported = true
+		s.lidSupported.Store(true)
 		s.setLidState(state)
 		s.cfg.Logf("lid state: %s", state)
 		lidStates, lidErrs = s.watchLid(ctx, s.cfg.LidPollInterval)
@@ -597,7 +596,7 @@ func (s *Service) Run(ctx context.Context) error {
 			if systemSuspended {
 				continue
 			}
-			if state != s.lidState {
+			if state != s.lidState.Load() {
 				s.cfg.LaptopToggle.Reset()
 				s.setLidState(state)
 				s.clearManualOverride()
@@ -874,11 +873,11 @@ func (s *Service) ensureConfigInclude(ctx context.Context) {
 // when the resume releases the deferred apply, and honoring it would disable
 // the internal panel right as the user opens the laptop.
 func (s *Service) refreshLidState(ctx context.Context) {
-	if !s.lidSupported {
+	if !s.lidSupported.Load() {
 		return
 	}
 	state, err := s.readLid(ctx)
-	if err != nil || !state.Known() || state == s.lidState {
+	if err != nil || !state.Known() || state == s.lidState.Load() {
 		return
 	}
 	s.cfg.Logf("lid state: %s", state)
@@ -946,13 +945,25 @@ func (s *Service) dispatchDPMS(ctx context.Context, what string, dispatch func(l
 
 var errWriterBusy = errors.New("display writer is busy")
 
+// atomicLidState holds the last known lid switch state. Its zero value
+// reports lid.Unknown.
+type atomicLidState struct{ v atomic.Value }
+
+func (a *atomicLidState) Load() lid.State {
+	if state, ok := a.v.Load().(lid.State); ok {
+		return state
+	}
+	return lid.Unknown
+}
+
+func (a *atomicLidState) Store(state lid.State) { a.v.Store(state) }
+
 func (s *Service) setLidState(state lid.State) {
-	s.lidState = state
-	s.lidClosed.Store(state == lid.Closed)
+	s.lidState.Store(state)
 }
 
 func (s *Service) matchOptions() profile.MatchOptions {
-	return profile.MatchOptions{LidClosed: s.lidClosed.Load(), OrientationQuarters: s.rotation.turn()}
+	return profile.MatchOptions{LidClosed: s.lidState.Load() == lid.Closed, OrientationQuarters: s.rotation.turn()}
 }
 
 // restoresPanelAfterWake lets an apply through the sleep guard in one case:
@@ -961,7 +972,7 @@ func (s *Service) matchOptions() profile.MatchOptions {
 // the clamshell panel was switched off; the saved profile is what turns the
 // panel back on, and waiting for the external to wake could leave no light.
 func (s *Service) restoresPanelAfterWake(monitors []hypr.Monitor) bool {
-	if !s.wakeRequested.Load() || s.lidState == lid.Closed {
+	if !s.wakeRequested.Load() || s.lidState.Load() == lid.Closed {
 		return false
 	}
 	for _, monitor := range monitors {
@@ -1020,6 +1031,10 @@ func (s *Service) applyBestLocked(ctx context.Context) (resultErr error) {
 	}
 
 	s.refreshLidState(ctx)
+	// One reading for the whole pass: the event loop may record a lid change
+	// meanwhile, and lastLidState must name the state this pass acted on so
+	// that change is reconciled next rather than taken as already handled.
+	lidState := s.lidState.Load()
 
 	monitors, err := s.queryMonitors(ctx)
 	if err != nil {
@@ -1074,7 +1089,7 @@ func (s *Service) applyBestLocked(ctx context.Context) (resultErr error) {
 		best, score, ok := profile.BestMatchWith(profiles, monitors, s.matchOptions())
 		// Keep a recognized setup stable until its hardware or lid changes.
 		// A transient wake layout must not select a different saved profile.
-		if s.lastMonitorSet == monitorSet && s.lastLidState == s.lidState {
+		if s.lastMonitorSet == monitorSet && s.lastLidState == lidState {
 			for _, saved := range profiles {
 				if saved.Name == s.lastProfile.Name && profile.EvaluateMatch(saved, monitors).ExactDisplayMatch() {
 					best, score, ok = saved, profile.EvaluateMatchWith(saved, monitors, s.matchOptions()).Score, true
@@ -1109,8 +1124,8 @@ func (s *Service) applyBestLocked(ctx context.Context) (resultErr error) {
 				target = liveDraft(monitors, rules)
 			}
 		} else {
-			if s.lidState.Known() {
-				s.cfg.Logf("best profile %q score=%d lid=%s", best.Name, score, s.lidState)
+			if lidState.Known() {
+				s.cfg.Logf("best profile %q score=%d lid=%s", best.Name, score, lidState)
 			} else {
 				s.cfg.Logf("best profile %q score=%d", best.Name, score)
 			}
@@ -1157,7 +1172,7 @@ func (s *Service) applyBestLocked(ctx context.Context) (resultErr error) {
 			effective = profile.WithPowerRefresh(effective, monitors, battery)
 		}
 	}
-	if s.lidState == lid.Closed {
+	if lidState == lid.Closed {
 		adjusted, adjustment := profile.ApplyClosedLidPolicy(effective, monitors)
 		effective = adjusted
 		if adjustment.Applied {
@@ -1242,7 +1257,7 @@ func (s *Service) applyBestLocked(ctx context.Context) (resultErr error) {
 		s.cfg.Logf("saved Laptop Display toggle in profile %q", target.Name)
 	}
 	s.lastProfile, s.lastMonitorSet = target, monitorSet
-	s.lastLidState = s.lidState
+	s.lastLidState = lidState
 
 	appliedHash := hash
 	appliedMonitors, err := s.queryMonitors(ctx)

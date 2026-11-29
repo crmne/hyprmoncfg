@@ -270,7 +270,7 @@ func (s *Service) SetProfileAuto(params ipc.ProfileAutoParams) error {
 	s.setManualOverride(profile.MonitorSetHash(monitors), active)
 	s.applied = rememberApplied(s.bindModelMatches(active, monitors, profiles), monitors)
 	s.lastProfile, s.lastMonitorSet = active, profile.MonitorSetHash(monitors)
-	s.lastLidState = s.lidState
+	s.lastLidState = s.lidState.Load()
 	s.cfg.Logf("automatic profile selection off; pinned %q for this monitor set", active.Name)
 	s.signalChange()
 	return nil
@@ -408,7 +408,7 @@ func (s *Service) commitPreview(owner string, transactionID string, save bool) e
 	}
 	s.cfg.Logf("kept profile preview %q", pending.profile.Name)
 	s.lastProfile, s.lastMonitorSet = pending.requested, pending.monitorSet
-	s.lastLidState = s.lidState
+	s.lastLidState = s.lidState.Load()
 	s.signalChange()
 	return nil
 }

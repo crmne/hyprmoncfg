@@ -1240,16 +1240,16 @@ func TestApplyBestRefreshesStaleClosedLidBeforeApplying(t *testing.T) {
 		HyprConfig:   env.hyprlandConfigPath,
 		Logf:         logs.logf,
 	})
-	svc.lidSupported = true
-	svc.lidState = lid.Closed
+	svc.lidSupported.Store(true)
+	svc.setLidState(lid.Closed)
 	svc.readLid = func(context.Context) (lid.State, error) { return lid.Open, nil }
 
 	if err := svc.applyBest(context.Background()); err != nil {
 		t.Fatalf("applyBest returned error: %v", err)
 	}
 
-	if svc.lidState != lid.Open {
-		t.Fatalf("lid state not refreshed: %s", svc.lidState)
+	if svc.lidState.Load() != lid.Open {
+		t.Fatalf("lid state not refreshed: %s", svc.lidState.Load())
 	}
 	if logs.contains("lid closed: forced internal outputs off") {
 		t.Fatalf("stale closed lid state disabled the internal panel:\n%s", logs.all())
@@ -1275,8 +1275,8 @@ func TestApplyBestRefreshesStaleOpenLidBeforeApplying(t *testing.T) {
 		HyprConfig:   env.hyprlandConfigPath,
 		Logf:         logs.logf,
 	})
-	svc.lidSupported = true
-	svc.lidState = lid.Open
+	svc.lidSupported.Store(true)
+	svc.setLidState(lid.Open)
 	svc.readLid = func(context.Context) (lid.State, error) { return lid.Closed, nil }
 
 	if err := svc.applyBest(context.Background()); err != nil {

@@ -36,7 +36,7 @@ func TestIssue62ApplyRestoresSavedLaptopWhenExternalHasNoMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := New(env.client, env.store, Config{MonitorsConf: env.monitorsConfPath, HyprConfig: env.hyprlandConfigPath})
-	svc.lidSupported = true
+	svc.lidSupported.Store(true)
 	svc.readLid = func(context.Context) (lid.State, error) { return lid.Closed, nil }
 	if err := svc.applyBest(context.Background()); err != nil {
 		t.Fatal(err)
