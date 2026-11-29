@@ -298,7 +298,7 @@ Read [DESIGN.md](DESIGN.md) for the proposed shared daemon, TUI, and Omarchy-pan
 direction and the [dated baseline review](docs/design-review-2026-09-22.md) for
 release evidence and outstanding work. Proposed capabilities are not shipped features.
 
-Install the pre-commit hook to run CI checks locally before each commit:
+Install the pre-commit hook to run the CI checks before each commit (through [Takt](https://takt.now) when it is installed):
 
 ```bash
 ln -sf "$(pwd)/scripts/pre-commit" .git/hooks/pre-commit

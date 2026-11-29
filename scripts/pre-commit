@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Pre-commit hook that mirrors CI checks.
 # Install: ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
+#
+# go mod tidy runs here, since it fixes go.mod and go.sum in this checkout.
+# With Takt installed, vet, tests and the build run through it: it snapshots
+# the working tree and runs them on whichever machine has room. Without it
+# they run here.
 set -euo pipefail
 
 echo "pre-commit: go mod tidy"
@@ -11,11 +16,12 @@ if ! git diff --quiet go.mod go.sum; then
   exit 1
 fi
 
-echo "pre-commit: go vet"
-go vet ./...
+checks='go vet ./... && go test ./... && go build ./cmd/hyprmoncfg ./cmd/hyprmoncfgd'
 
-echo "pre-commit: go test"
-go test ./...
-
-echo "pre-commit: go build"
-go build ./cmd/hyprmoncfg ./cmd/hyprmoncfgd
+if command -v takt >/dev/null 2>&1; then
+  echo "pre-commit: go vet, go test and go build through takt"
+  takt run --name "hyprmoncfg pre-commit" -- sh -c "$checks"
+else
+  echo "pre-commit: go vet, go test and go build"
+  sh -c "$checks"
+fi
