@@ -1,6 +1,8 @@
 package ipc
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,7 +20,13 @@ import (
 type Client struct {
 	conn    net.Conn
 	encoder *json.Encoder
-	decoder *json.Decoder
+	// reader frames the newline-delimited replies. It is not a json.Decoder
+	// because a Decoder keeps the first read error, a deadline included, and
+	// returns it from every later Decode: one timed-out call would break the
+	// connection for good. partial holds a reply cut off by a deadline so the
+	// next call resumes it.
+	reader  *bufio.Reader
+	partial []byte
 	mu      sync.Mutex
 	nextID  atomic.Uint64
 }
@@ -36,7 +44,7 @@ func NewClient(conn net.Conn) *Client {
 	return &Client{
 		conn:    conn,
 		encoder: json.NewEncoder(conn),
-		decoder: json.NewDecoder(conn),
+		reader:  bufio.NewReader(conn),
 	}
 }
 
@@ -232,8 +240,8 @@ func (c *Client) call(ctx context.Context, method string, params any, result any
 		var envelope struct {
 			Type string `json:"type"`
 		}
-		var raw json.RawMessage
-		if err := c.decoder.Decode(&raw); err != nil {
+		raw, err := c.readMessage()
+		if err != nil {
 			return err
 		}
 		if err := json.Unmarshal(raw, &envelope); err != nil {
@@ -268,6 +276,27 @@ func (c *Client) call(ctx context.Context, method string, params any, result any
 			}
 		}
 		return nil
+	}
+}
+
+// readMessage returns the next newline-terminated message. A read that stops
+// part way, at a deadline for example, keeps what arrived so the next call
+// continues the same message and the connection, and the preview it owns,
+// survive the timeout.
+func (c *Client) readMessage() ([]byte, error) {
+	for {
+		line, err := c.reader.ReadBytes('\n')
+		if len(c.partial) > 0 {
+			line = append(c.partial, line...)
+			c.partial = nil
+		}
+		if err != nil {
+			c.partial = line
+			return nil, err
+		}
+		if line = bytes.TrimSpace(line); len(line) > 0 {
+			return line, nil
+		}
 	}
 }
 
