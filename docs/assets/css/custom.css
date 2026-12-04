@@ -23,9 +23,27 @@
   border-radius: 12px;
 }
 
+/* The badge sits on its own line below the buttons, centred. Its images have
+   no background, so it reads on the light and the dark page alike. */
 .VPHero .action:has(.terminal-trove) {
+  display: flex;
   flex-basis: 100%;
+  justify-content: center;
   padding-top: 12px;
+}
+
+/* Beside the screenshot the buttons start at the left edge, so centre the
+   badge under the three of them rather than across the whole column. */
+@media (min-width: 960px) {
+  .VPHero .actions:has(.terminal-trove) {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+  }
+
+  .VPHero .action:has(.terminal-trove) {
+    grid-column: 1 / -1;
+  }
 }
 
 .VPHero .VPButton.terminal-trove {
