@@ -1,23 +1,7 @@
-{%- assign v = site.data.release.version -%}
-<div class="hm-install{% if include.class %} {{ include.class }}{% endif %}" data-tabs>
-  <div class="hm-tabs" role="tablist" aria-label="Install hyprmoncfg">
-    <button type="button" role="tab" aria-selected="true" data-tab="arch">Arch</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="omarchy">Omarchy</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="nix">Nix</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="fedora">Fedora</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="gentoo">Gentoo</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="void">Void</button>
-  </div>
+<div class="hm-install{% if include.class %} {{ include.class }}{% endif %}">
   <div class="hm-cmd">
-    <code data-pane="arch">yay -S hyprmoncfg-bin</code>
-    <code data-pane="omarchy" hidden>omarchy plugin add https://github.com/crmne/omarchy-hyprmoncfg.git --enable</code>
-    <code data-pane="nix" hidden>nix profile install nixpkgs#hyprmoncfg</code>
-    <code data-pane="fedora" hidden>sudo dnf install https://github.com/crmne/hyprmoncfg/releases/download/v{{ v }}/hyprmoncfg-{{ v }}-1.x86_64.rpm</code>
-    <code data-pane="gentoo" hidden>sudo eselect repository enable guru &amp;&amp; sudo emaint sync -r guru &amp;&amp; sudo emerge gui-apps/hyprmoncfg</code>
-    <code data-pane="void" hidden>sudo xbps-install -S hyprmoncfg</code>
+    <code>curl -fsSL https://hyprmoncfg.dev/install&nbsp;|&nbsp;sh</code>
     <button type="button" class="hm-copy">Copy</button>
   </div>
-  <p class="hm-note" data-pane="omarchy" hidden>Adds the panel to the bar. It installs hyprmoncfg for you if it's missing.</p>
-  <p class="hm-note" data-pane="fedora" hidden>The release .rpm for x86_64. An aarch64 build and a .deb are on the <a href="https://github.com/crmne/hyprmoncfg/releases/latest">release page</a>.</p>
-  <p class="hm-note" data-pane="void" hidden>From the unofficial <a href="https://github.com/Event-Horizon-VL/blackhole-vl">Blackhole-vl</a> repository. <a href="{{ '/getting-started/' | relative_url }}">Add it first.</a></p>
 </div>
+<p class="hm-note">For Ubuntu, Fedora, openSUSE and Arch, Omarchy included. It adds the signed <a href="https://pkgs.plenty.is">pkgs.plenty.is</a> repository, so updates come with your system. <a href="{{ '/getting-started/#install' | relative_url }}">Other distributions</a></p>
