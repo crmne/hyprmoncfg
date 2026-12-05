@@ -29,8 +29,18 @@
   var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var buttons = document.querySelectorAll('[data-hm-pick]');
 
+  // Copy copies the line the view shows: line 1 is the panel's, line 2 the TUI's.
+  var lines = document.querySelectorAll('.VPHeroInstallCommands > .VPHeroInstallCommand');
+
   function show(view) {
     root.dataset.hmView = view;
+    lines.forEach(function (line, i) {
+      var text = line.querySelector('[data-vp-hero-copy-text], [data-hm-copy-off]');
+      if (!text) return;
+      var on = (i === 0) === (view === 'panel');
+      text.toggleAttribute('data-vp-hero-copy-text', on);
+      text.toggleAttribute('data-hm-copy-off', !on);
+    });
     buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.hmPick === view)); });
     document.querySelectorAll('video[data-hm-src]').forEach(function (video) {
       if (video.closest('[data-hm-only]').dataset.hmOnly !== view) { video.pause(); return; }
@@ -49,4 +59,16 @@
     });
   });
   show(root.dataset.hmView === 'tui' ? 'tui' : 'panel');
+
+  // Pin the switch under the nav once its place above the install box scrolls away.
+  var slot = document.querySelector('.hm-view-slot');
+  var bar = slot && slot.querySelector('.hm-view');
+  if (!bar) return;
+  function pin() {
+    var nav = parseFloat(getComputedStyle(root).getPropertyValue('--vp-nav-height')) || 64;
+    bar.classList.toggle('is-stuck', slot.getBoundingClientRect().top < nav + 10);
+  }
+  window.addEventListener('scroll', pin, { passive: true });
+  window.addEventListener('resize', pin);
+  pin();
 })();
