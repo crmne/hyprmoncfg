@@ -6,12 +6,9 @@
 </div>
 
 <header class="hm-hero">
-  <figure class="hm-hero-film" data-hm-only="panel">
-    <div class="hm-placeholder">
-      <img src="{{ '/assets/images/home/omarchy-panel.webp' | relative_url }}" alt="The hyprmoncfg panel open under the Omarchy bar, showing three sample monitors on its canvas and the Display controls." width="1400" height="729" loading="lazy" decoding="async">
-      <p><b>Placeholder:</b> the panel video goes here once Carmine chooses a new 20-second panel loop or the full 46-second panel film.</p>
-    </div>
-    <figcaption>The real panel with sample displays.</figcaption>
+  <figure class="hm-hero-film hm-square" data-hm-only="panel">
+    <video loop muted playsinline preload="none" width="1600" height="900" data-hm-src="{{ '/assets/videos/hyprmoncfg-panel-film.mp4' | relative_url }}" data-hm-poster="{{ '/assets/videos/hyprmoncfg-panel-film-poster.jpg' | relative_url }}" aria-label="A laptop, then a desk with two monitors, beside the hyprmoncfg panel in Omarchy. The monitors are arranged, saved as the Desk profile, and come back in the same arrangement after the lid closes and a projector." data-reduced-motion-still></video>
+    <figcaption>Animated rebuild of the panel, checked against real captures, with sample displays.</figcaption>
   </figure>
   <figure class="hm-hero-film" data-hm-only="tui">
     <video loop muted playsinline preload="none" width="1600" height="900" data-hm-src="{{ '/assets/videos/hyprmoncfg-loop.mp4' | relative_url }}" data-hm-poster="{{ '/assets/videos/hyprmoncfg-loop-poster.jpg' | relative_url }}" aria-label="A desk with a laptop and two monitors beside the hyprmoncfg TUI. The monitors are plugged in, arranged, saved as a profile, and come back in the same arrangement." data-reduced-motion-still></video>
@@ -26,7 +23,7 @@
 </section>
 
 <section class="hm-scene">
-  <figure class="hm-shot" data-hm-only="panel">
+  <figure class="hm-shot hm-square" data-hm-only="panel">
     <img src="{{ '/assets/images/home/omarchy-panel.webp' | relative_url }}" alt="The hyprmoncfg panel open under the Omarchy bar, showing three sample monitors on its canvas and the Display controls." width="1400" height="729" loading="lazy" decoding="async">
   </figure>
   <figure class="hm-shot" data-hm-only="tui">
@@ -45,7 +42,7 @@
 </section>
 
 <section class="hm-scene hm-flip">
-  <figure class="hm-shot" data-hm-only="panel">
+  <figure class="hm-shot hm-square" data-hm-only="panel">
     <img src="{{ '/assets/images/home/panel-profiles.webp' | relative_url }}" alt="The panel's Profiles page: Automatically use the best profile is on, and Desk is the active profile with a match score of 100." width="1400" height="1026" loading="lazy" decoding="async">
   </figure>
   <figure class="hm-term" data-hm-only="tui" aria-label="Terminal: enable the daemon, then the log as a monitor is plugged in">
@@ -68,7 +65,7 @@
 </section>
 
 <section class="hm-scene">
-  <figure class="hm-shot hm-keep-shot" data-hm-only="panel">
+  <figure class="hm-shot hm-keep-shot hm-square" data-hm-only="panel">
     <img src="{{ '/assets/images/home/panel-keep.webp' | relative_url }}" alt="The panel's Keep this layout? card: Desk, the previous layout returns in 24 seconds, with Revert and Keep." width="960" height="598" loading="lazy" decoding="async">
     <figcaption>The real card in panel 2.6.0, with sample displays.</figcaption>
   </figure>
@@ -91,7 +88,7 @@
 </section>
 
 <section class="hm-scene hm-flip">
-  <figure class="hm-shot" data-hm-only="panel">
+  <figure class="hm-shot hm-square" data-hm-only="panel">
     <img src="{{ '/assets/images/home/panel-workspaces.webp' | relative_url }}" alt="The panel's Workspaces page: a sequential plan putting workspaces 1 to 9 across three sample monitors, three each." width="1400" height="852" loading="lazy" decoding="async">
   </figure>
   <figure class="hm-shot" data-hm-only="tui">
@@ -127,7 +124,7 @@
     <p>No hyprmoncfg yet? The panel installs it for you.</p>
     <p class="hm-more"><a href="{{ '/omarchy/' | relative_url }}">Set up monitors on Omarchy</a></p>
   </div>
-  <figure class="hm-shot">
+  <figure class="hm-shot hm-square">
     <img src="{{ '/assets/images/home/omarchy-panel.webp' | relative_url }}" alt="The hyprmoncfg panel open under the Omarchy bar, showing three sample monitors on its canvas and the Display controls." width="1400" height="729" loading="lazy" decoding="async">
     <figcaption>The real panel with sample displays.</figcaption>
   </figure>

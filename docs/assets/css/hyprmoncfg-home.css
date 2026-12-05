@@ -409,16 +409,10 @@ html:not([data-hm-view="tui"]) [data-hm-only="tui"] { display: none !important; 
 .hm-view button[aria-pressed="true"] { color: var(--vp-c-white); background: var(--vp-c-brand-1); }
 .dark .hm-view button[aria-pressed="true"] { color: #0b1f1d; }
 
-.hm-placeholder { position: relative; }
-.hm-placeholder p {
-  margin: 12px auto 0 !important;
-  max-width: 640px;
-  padding: 10px 14px;
-  border: 1px dashed var(--vp-c-brand-1);
-  border-radius: 8px;
-  font-size: 14px;
-  color: var(--vp-c-text-2);
-}
-
-.hm-keep-shot img { max-width: 480px; margin: 0 auto; border: 0; border-radius: 16px; }
+.hm-keep-shot img { max-width: 480px; margin: 0 auto; border: 0; }
 .hm-keep-shot figcaption { text-align: center; }
+
+/* Omarchy and its panel draw square corners (rounding 0), so their captures
+   and the panel film do too. */
+.hm-square img,
+.hm-square video { border-radius: 0 !important; }
