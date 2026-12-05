@@ -10,7 +10,7 @@ tool:
   nfpm: 2.47.0
 nfpm:
   maintainer: Carmine Paolino <carmine@paolino.me>
-  homepage: https://github.com/crmne/hyprmoncfg
+  homepage: https://hyprmoncfg.dev
   description: Visual monitor configurator and automatic profile switcher for Hyprland
   license: MIT
   recommends:
