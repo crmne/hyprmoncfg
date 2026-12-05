@@ -7,6 +7,7 @@ on:
     paths:
       - docs/**
       - README.md
+      - install.sh
       - .github/workflows/docs.yml
       - .github/scripts/indexnow.rb
   release:
