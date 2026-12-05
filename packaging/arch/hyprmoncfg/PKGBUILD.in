@@ -6,7 +6,6 @@ pkgdesc="Terminal-first monitor configurator and auto-switching daemon for Hyprl
 arch=('x86_64' 'aarch64')
 url="https://github.com/crmne/hyprmoncfg"
 license=('MIT')
-install="${pkgname}.install"
 depends=('hyprland' 'xdg-terminal-exec')
 makedepends=('go')
 optdepends=('systemd: user service for automatic profile switching')
