@@ -85,11 +85,12 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 16px;
-  margin: 24px 0 12px;
+  gap: 10px;
+  margin: 22px 0 10px;
 }
 
-.hm-trove img { display: block; height: 44px; width: auto; }
+.hm-trove-row { display: flex; justify-content: center; margin: 4px 0 10px !important; }
+.hm-trove img { display: block; height: 48px; width: auto; }
 
 .hm-after { font-size: 14px; color: var(--vp-c-text-2); }
 
