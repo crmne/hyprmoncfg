@@ -269,9 +269,37 @@ install_pacman() {
     say "  sudo $sync $REPO_NAME/$PACKAGE"
     say ""
     say "pacman asks before it removes $aur. Your profiles stay as they are."
+    install_panel
+    [ -z "$PANEL_TODO" ] || say "To add the panel: omarchy plugin add $PANEL_URL --enable"
     exit 0
   fi
   quiet $SUDO $sync --noconfirm $PACKAGE
+}
+
+# install_panel adds the hyprmoncfg panel to Omarchy's bar, as its own
+# README does. Plugins belong to the desktop user, not root, so a root run
+# without one leaves the command for next_steps.
+PANEL_URL=https://github.com/crmne/omarchy-hyprmoncfg.git
+PANEL_TODO=""
+install_panel() {
+  [ "$PM" = pacman ] && on_omarchy || return 0
+  if [ "$(id -u)" = 0 ]; then
+    PANEL_TODO=1
+    return 0
+  fi
+  if [ -e "$HOME/.config/omarchy/plugins/crmne.hyprmoncfg" ]; then
+    ok "The hyprmoncfg panel is already in Omarchy; it updates with omarchy plugin update"
+    return 0
+  fi
+  show "omarchy plugin add $PANEL_URL --enable --yes"
+  [ -n "$DRY_RUN" ] && return 0
+  if omarchy plugin add "$PANEL_URL" --enable --yes >"$WORK/panel.log" 2>&1; then
+    ok "hyprmoncfg panel added to the Omarchy bar"
+  else
+    sed 's/^/    /' "$WORK/panel.log" >&2
+    say "The panel wasn't added; the command to add it is below."
+    PANEL_TODO=1
+  fi
 }
 
 need_root() {
@@ -284,8 +312,8 @@ next_steps() {
   say "Next:"
   say "  $(paint 1 hyprmoncfg)                                  arrange your monitors and save a profile"
   say "  $(paint 1 "systemctl --user enable --now hyprmoncfgd")   switch profiles when monitors change"
-  if [ "$PM" = pacman ] && on_omarchy; then
-    say "  $(paint 1 "omarchy plugin add https://github.com/crmne/omarchy-hyprmoncfg.git --enable")"
+  if [ -n "$PANEL_TODO" ]; then
+    say "  $(paint 1 "omarchy plugin add $PANEL_URL --enable")"
     say "                                              put the hyprmoncfg panel in the bar"
   fi
   say ""
@@ -339,11 +367,13 @@ case "$PM" in
   zypper) install_zypper ;;
 esac
 if [ -n "$DRY_RUN" ]; then
+  install_panel
   say ""
   say "Dry run: nothing changed."
   exit 0
 fi
 ok "hyprmoncfg $(hyprmoncfg version 2>/dev/null | sed -n '1s/^hyprmoncfg \([^ ]*\).*/\1/p') installed; it updates with the rest of the system"
+install_panel
 next_steps
 }
 
