@@ -21,4 +21,8 @@
     });
   });
 </script>
-{% if page.url == "/" %}<link rel="stylesheet" href="{{ '/assets/css/hyprmoncfg-home.css' | relative_url }}">{% endif %}
+{% if page.url == "/" %}<link rel="stylesheet" href="{{ '/assets/css/hyprmoncfg-home.css' | relative_url }}">
+<script>
+  // The home page shows the Omarchy panel or the TUI; a visitor's last choice is set before the first paint.
+  try { if (localStorage.getItem("hyprmoncfg-view") === "tui") document.documentElement.dataset.hmView = "tui"; } catch (e) {}
+</script>{% endif %}

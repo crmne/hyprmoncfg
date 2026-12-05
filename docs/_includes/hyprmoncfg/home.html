@@ -1,11 +1,20 @@
 <div class="hm">
 
+<div class="hm-view" role="group" aria-label="Show hyprmoncfg as">
+  <button type="button" data-hm-pick="panel" aria-pressed="true">Omarchy panel</button>
+  <button type="button" data-hm-pick="tui" aria-pressed="false">TUI</button>
+</div>
+
 <header class="hm-hero">
-  <figure class="hm-hero-film">
-    <video autoplay loop muted playsinline preload="metadata" poster="{{ '/assets/videos/hyprmoncfg-loop-poster.jpg' | relative_url }}" width="1600" height="900" aria-label="A desk with a laptop and two monitors beside the hyprmoncfg TUI. The monitors are plugged in, arranged, saved as a profile, and come back in the same arrangement." data-reduced-motion-still>
-      <source src="{{ '/assets/videos/hyprmoncfg-loop.mp4' | relative_url }}" type="video/mp4">
-      <img src="{{ '/assets/videos/hyprmoncfg-loop-poster.jpg' | relative_url }}" alt="The hyprmoncfg TUI beside a desk with a laptop and two monitors." width="1600" height="900">
-    </video>
+  <figure class="hm-hero-film" data-hm-only="panel">
+    <div class="hm-placeholder">
+      <img src="{{ '/assets/images/home/omarchy-panel.webp' | relative_url }}" alt="The hyprmoncfg panel open under the Omarchy bar, showing three sample monitors on its canvas and the Display controls." width="1400" height="729" loading="lazy" decoding="async">
+      <p><b>Placeholder:</b> the panel video goes here once Carmine chooses a new 20-second panel loop or the full 46-second panel film.</p>
+    </div>
+    <figcaption>The real panel with sample displays.</figcaption>
+  </figure>
+  <figure class="hm-hero-film" data-hm-only="tui">
+    <video loop muted playsinline preload="none" width="1600" height="900" data-hm-src="{{ '/assets/videos/hyprmoncfg-loop.mp4' | relative_url }}" data-hm-poster="{{ '/assets/videos/hyprmoncfg-loop-poster.jpg' | relative_url }}" aria-label="A desk with a laptop and two monitors beside the hyprmoncfg TUI. The monitors are plugged in, arranged, saved as a profile, and come back in the same arrangement." data-reduced-motion-still></video>
     <figcaption>Animated rebuild of the TUI, checked against real captures, with sample displays.</figcaption>
   </figure>
 </header>
@@ -17,20 +26,29 @@
 </section>
 
 <section class="hm-scene">
-  <figure class="hm-shot">
+  <figure class="hm-shot" data-hm-only="panel">
+    <img src="{{ '/assets/images/home/omarchy-panel.webp' | relative_url }}" alt="The hyprmoncfg panel open under the Omarchy bar, showing three sample monitors on its canvas and the Display controls." width="1400" height="729" loading="lazy" decoding="async">
+  </figure>
+  <figure class="hm-shot" data-hm-only="tui">
     <picture class="hm-light"><img src="{{ '/assets/images/home/layout-light.webp' | relative_url }}" alt="The hyprmoncfg layout editor with two sample monitors side by side and the Display controls for the selected one." width="1280" height="719" loading="lazy" decoding="async"></picture>
     <picture class="hm-dark"><img src="{{ '/assets/images/home/layout-dark.webp' | relative_url }}" alt="The hyprmoncfg layout editor with two sample monitors side by side and the Display controls for the selected one." width="1280" height="719" loading="lazy" decoding="async"></picture>
   </figure>
   <div class="hm-copy-col">
     <h2>Drag your Hyprland monitors where they sit on your desk</h2>
-    <p>Run <code>hyprmoncfg</code> and your monitors appear on a canvas. Drag them, and they snap edge to edge. Pick resolution, refresh, scale, rotation and mirroring from the modes each monitor really has.</p>
-    <p>Scale choices show only sharp scales, and a blurry one is marked.</p>
-    <p class="hm-more"><a href="{{ '/tui/' | relative_url }}">The layout editor</a></p>
+    <p data-hm-only="panel">Click hyprmoncfg in the Omarchy bar and your monitors appear on a canvas. Drag them, and they snap edge to edge. Pick resolution, refresh, scale, rotation and mirroring from the modes each monitor really has.</p>
+    <p data-hm-only="panel">On a laptop with a monitor attached, Extend or Mirror is one click.</p>
+    <p class="hm-more" data-hm-only="panel"><a href="{{ '/omarchy/' | relative_url }}">The Omarchy panel</a></p>
+    <p data-hm-only="tui">Run <code>hyprmoncfg</code> and your monitors appear on a canvas. Drag them, and they snap edge to edge. Pick resolution, refresh, scale, rotation and mirroring from the modes each monitor really has.</p>
+    <p data-hm-only="tui">Scale choices show only sharp scales, and a blurry one is marked.</p>
+    <p class="hm-more" data-hm-only="tui"><a href="{{ '/tui/' | relative_url }}">The layout editor</a></p>
   </div>
 </section>
 
 <section class="hm-scene hm-flip">
-  <figure class="hm-term" aria-label="Terminal: enable the daemon, then the log as a monitor is plugged in">
+  <figure class="hm-shot" data-hm-only="panel">
+    <img src="{{ '/assets/images/home/panel-profiles.webp' | relative_url }}" alt="The panel's Profiles page: Automatically use the best profile is on, and Desk is the active profile with a match score of 100." width="1400" height="1026" loading="lazy" decoding="async">
+  </figure>
+  <figure class="hm-term" data-hm-only="tui" aria-label="Terminal: enable the daemon, then the log as a monitor is plugged in">
     <p class="hm-bar"><i></i><i></i><i></i><span>terminal</span></p>
 <pre><span class="ps">$</span> systemctl --user enable --now hyprmoncfgd
 
@@ -42,14 +60,19 @@
   </figure>
   <div class="hm-copy-col">
     <h2>Plug in, and your layout is already there</h2>
-    <p>Save the setup as <code>Desk</code>. Turn on the daemon once. From then on it picks the matching profile when monitors plug in or the lid closes.</p>
+    <p data-hm-only="panel">Save the setup as <code>Desk</code>. With <b>Automatically use the best profile</b> on, the matching profile applies when monitors plug in or the lid closes.</p>
+    <p data-hm-only="tui">Save the setup as <code>Desk</code>. Turn on the daemon once. From then on it picks the matching profile when monitors plug in or the lid closes.</p>
     <p>Profiles follow make, model and serial, so swapped connectors don't matter. A monitor it has never seen joins to the right, and your saved profile stays as it was.</p>
     <p class="hm-more"><a href="{{ '/daemon/#profile-matching' | relative_url }}">How profiles are matched</a></p>
   </div>
 </section>
 
 <section class="hm-scene">
-  <figure class="hm-term hm-modal" aria-label="The Keep or Revert prompt with its countdown">
+  <figure class="hm-shot hm-keep-shot" data-hm-only="panel">
+    <img src="{{ '/assets/images/home/panel-keep.webp' | relative_url }}" alt="The panel's Keep this layout? card: Desk, the previous layout returns in 24 seconds, with Revert and Keep." width="960" height="598" loading="lazy" decoding="async">
+    <figcaption>The real card in panel 2.6.0, with sample displays.</figcaption>
+  </figure>
+  <figure class="hm-term hm-modal" data-hm-only="tui" aria-label="The Keep or Revert prompt with its countdown">
     <p class="hm-bar"><i></i><i></i><i></i><span>hyprmoncfg</span></p>
     <div class="hm-keep">
       <p class="t">Keep this profile?</p>
@@ -62,12 +85,16 @@
     <h2>Try a layout. It reverts unless you keep it.</h2>
     <p>Every change is a preview. If the screen goes black, wait 30 seconds and you're back.</p>
     <p>hyprmoncfg also checks that Hyprland reads the file it wrote, Lua or .conf, and rolls back if not. Your own monitors.conf is never replaced.</p>
-    <p class="hm-more"><a href="{{ '/tui/#keep-or-revert' | relative_url }}">Keep or Revert</a></p>
+    <p class="hm-more" data-hm-only="panel"><a href="{{ '/omarchy/' | relative_url }}">The Omarchy panel</a></p>
+    <p class="hm-more" data-hm-only="tui"><a href="{{ '/tui/#keep-or-revert' | relative_url }}">Keep or Revert</a></p>
   </div>
 </section>
 
 <section class="hm-scene hm-flip">
-  <figure class="hm-shot">
+  <figure class="hm-shot" data-hm-only="panel">
+    <img src="{{ '/assets/images/home/panel-workspaces.webp' | relative_url }}" alt="The panel's Workspaces page: a sequential plan putting workspaces 1 to 9 across three sample monitors, three each." width="1400" height="852" loading="lazy" decoding="async">
+  </figure>
+  <figure class="hm-shot" data-hm-only="tui">
     <picture class="hm-light"><img src="{{ '/assets/images/home/workspaces-light.webp' | relative_url }}" alt="The Workspaces page assigning workspaces 1 to 6 across two sample monitors." width="1280" height="719" loading="lazy" decoding="async"></picture>
     <picture class="hm-dark"><img src="{{ '/assets/images/home/workspaces-dark.webp' | relative_url }}" alt="The Workspaces page assigning workspaces 1 to 6 across two sample monitors." width="1280" height="719" loading="lazy" decoding="async"></picture>
   </figure>
@@ -75,11 +102,25 @@
     <h2>Workspaces follow your monitors</h2>
     <p>Spread workspaces in order, interleave them, set them by hand, or give each monitor up to ten of its own.</p>
     <p>When a monitor comes back, it shows the workspace it had.</p>
-    <p class="hm-more"><a href="{{ '/tui/#workspace-planner' | relative_url }}">The workspace planner</a></p>
+    <p class="hm-more" data-hm-only="panel"><a href="{{ '/omarchy/' | relative_url }}">The Omarchy panel</a></p>
+    <p class="hm-more" data-hm-only="tui"><a href="{{ '/tui/#workspace-planner' | relative_url }}">The workspace planner</a></p>
   </div>
 </section>
 
-<section class="hm-scene hm-wide">
+<section class="hm-scene hm-wide" data-hm-only="panel">
+  <div class="hm-copy-col">
+    <h2>In a terminal, the same editor</h2>
+    <p>Run <code>hyprmoncfg</code> in any terminal for the same three pages, keyboard first. The panel's TUI button opens it.</p>
+    <p>Both talk to the same daemon, so a profile saved in one shows up in the other.</p>
+    <p class="hm-more"><a href="{{ '/tui/' | relative_url }}">The TUI</a></p>
+  </div>
+  <figure class="hm-shot">
+    <picture class="hm-light"><img src="{{ '/assets/images/home/layout-light.webp' | relative_url }}" alt="The hyprmoncfg TUI layout editor with two sample monitors side by side and the Display controls for the selected one." width="1280" height="719" loading="lazy" decoding="async"></picture>
+    <picture class="hm-dark"><img src="{{ '/assets/images/home/layout-dark.webp' | relative_url }}" alt="The hyprmoncfg TUI layout editor with two sample monitors side by side and the Display controls for the selected one." width="1280" height="719" loading="lazy" decoding="async"></picture>
+  </figure>
+</section>
+
+<section class="hm-scene hm-wide" data-hm-only="tui">
   <div class="hm-copy-col">
     <h2>On Omarchy, your monitors live in the bar</h2>
     <p>The hyprmoncfg panel shows your live layout and profile in the Omarchy bar. Expand it to arrange monitors, plan workspaces and pick profiles with the pointer.</p>

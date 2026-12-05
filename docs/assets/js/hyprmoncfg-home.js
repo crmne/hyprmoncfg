@@ -21,3 +21,32 @@
     meter.style.width = (left / total * 100) + '%';
   }, 1000);
 })();
+
+// Omarchy panel or TUI. The choice is kept in localStorage; only the shown
+// view's video loads, and it plays muted on a loop unless motion is reduced.
+(function () {
+  var root = document.documentElement;
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var buttons = document.querySelectorAll('[data-hm-pick]');
+
+  function show(view) {
+    root.dataset.hmView = view;
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.hmPick === view)); });
+    document.querySelectorAll('video[data-hm-src]').forEach(function (video) {
+      if (video.closest('[data-hm-only]').dataset.hmOnly !== view) { video.pause(); return; }
+      if (!video.getAttribute('src')) {
+        video.poster = video.dataset.hmPoster;
+        video.src = video.dataset.hmSrc;
+      }
+      if (still) video.controls = true; else video.play().catch(function () {});
+    });
+  }
+
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () {
+      try { localStorage.setItem('hyprmoncfg-view', b.dataset.hmPick); } catch (e) {}
+      show(b.dataset.hmPick);
+    });
+  });
+  show(root.dataset.hmView === 'tui' ? 'tui' : 'panel');
+})();

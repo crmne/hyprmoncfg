@@ -17,7 +17,8 @@ permalink: /
 hero:
   name: "hyprmoncfg:"
   text: multi&#8209;monitor layouts for&nbsp;Hyprland.
-  tagline: Drag your monitors into place once and save the setup as a profile. hyprmoncfg brings it back whenever those monitors plug in or your laptop lid closes.
+  tagline: >-
+    <span data-hm-only="panel">Open hyprmoncfg from the Omarchy bar, drag your monitors into place and save the setup as a profile. It comes back whenever those monitors plug in or your laptop lid closes.</span><span data-hm-only="tui">Drag your monitors into place once and save the setup as a profile. hyprmoncfg brings it back whenever those monitors plug in or your laptop lid closes.</span>
   install:
     command: curl -fsSL https://hyprmoncfg.dev/install | sh
     label: Copy the install command
