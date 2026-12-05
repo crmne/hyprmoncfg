@@ -343,7 +343,7 @@ if [ -n "$DRY_RUN" ]; then
   say "Dry run: nothing changed."
   exit 0
 fi
-ok "hyprmoncfg $(hyprmoncfg --version 2>/dev/null | head -n 1 | awk '{print $NF}') installed; it updates with the rest of the system"
+ok "hyprmoncfg $(hyprmoncfg version 2>/dev/null | sed -n '1s/^hyprmoncfg \([^ ]*\).*/\1/p') installed; it updates with the rest of the system"
 next_steps
 }
 
