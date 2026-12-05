@@ -10,8 +10,8 @@
 # installs the hyprmoncfg package. Updates then come with the system's.
 # NixOS, Gentoo and Void have packages of their own; the installer says
 # which, and installs nothing there. Where the distribution has no Hyprland
-# package (Debian 12 and 13, Ubuntu 24.04, openSUSE Leap) it stops before
-# changing anything.
+# package (Debian 12 and 13, Ubuntu 24.04, openSUSE Leap, Fedora without a
+# Hyprland COPR) it stops before changing anything.
 #
 # It never turns on the daemon: that is per user, so the last lines say
 # how to start it.
@@ -158,7 +158,7 @@ refuse_linux() {
 # package Hyprland, which hyprmoncfg depends on.
 no_hyprland() {
   die "${PRETTY_NAME:-$ID} doesn't package $1, which hyprmoncfg needs, so nothing was installed." \
-    "Ubuntu 25.04 and newer, Fedora, openSUSE Tumbleweed and Arch do. Other ways to install it: $GUIDE"
+    "Ubuntu 25.04 and newer, openSUSE Tumbleweed and Arch do. Other ways to install it: $GUIDE"
 }
 
 install_apt() {
@@ -190,6 +190,11 @@ EOF
 install_dnf() {
   repo_url="$PKGS_URL/$RPM_PREFIX/$REPO_NAME.repo"
   key_file=/etc/pki/rpm-gpg/RPM-GPG-KEY-$REPO_NAME
+  if [ -z "$DRY_RUN" ] && [ -z "$(dnf -q repoquery --whatprovides hyprland 2>/dev/null)" ] && ! rpm -q --whatprovides hyprland >/dev/null 2>&1; then
+    die "${PRETTY_NAME:-$ID} has no Hyprland package yet, which hyprmoncfg needs, so nothing was installed." \
+      "Fedora doesn't ship Hyprland; add a COPR that does, such as sdegler/hyprland, then run this again:" \
+      "  sudo dnf copr enable sdegler/hyprland"
+  fi
   show "curl -fsSL $repo_url -o $WORK/$REPO_NAME.repo"
   if [ -z "$DRY_RUN" ]; then
     fetch "$repo_url" "$WORK/$REPO_NAME.repo" || die "couldn't download $repo_url." "Nothing was installed. Try again in a moment."
