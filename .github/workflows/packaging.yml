@@ -13,7 +13,7 @@ on:
         type: string
         default: ''
       publish:
-        description: Attach packages and push the AUR recipes (needs a version)
+        description: Attach packages, push the AUR recipes, publish to pkgs.plenty.is (each as its variable allows; needs a version)
         type: boolean
         default: false
   workflow_call:
@@ -29,6 +29,17 @@ on:
         required: false
       AUR_KNOWN_HOSTS:
         required: false
+      # The signed apt, dnf and pacman repositories at pkgs.plenty.is: the
+      # repositories' OpenPGP key and the bucket's R2 credentials. Used only
+      # for a stable release while the variable PUBLISH_HOSTED is true.
+      NATIVE_PACKAGES_GPG_KEY:
+        required: false
+      NATIVE_PACKAGES_GPG_PASSPHRASE:
+        required: false
+      AWS_ACCESS_KEY_ID:
+        required: false
+      AWS_SECRET_ACCESS_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -38,11 +49,12 @@ jobs:
     if: inputs.version != ''
     permissions:
       contents: write
-    uses: crmne/native-packages/.github/workflows/package.yml@51500464793687a52be65abb1b4dfc23639e3f48 # v0.12.0
+    uses: crmne/native-packages/.github/workflows/package.yml@718845f7ab62af3bdd49e8803d144b279c3a393b # v0.14.1
     with:
       version: ${{ inputs.version }}
-      # Attaches DEB/RPM packages and AUR recipes to the release, then pushes
-      # the AUR recipes when the repository variable PUBLISH_AUR is true.
+      # Attaches DEB, RPM and Arch packages and AUR recipes to the release,
+      # pushes the AUR recipes while the repository variable PUBLISH_AUR is
+      # true, and publishes to pkgs.plenty.is while PUBLISH_HOSTED is true.
       publish: ${{ inputs.publish == true }}
     secrets: inherit
 
@@ -60,7 +72,7 @@ jobs:
           ruby-version: '4.0'
       - name: Install packaging CLI and source-recipe test dependency
         run: |
-          gem install native-packages --version 0.10.0 --no-document
+          gem install native-packages --version 0.14.1 --no-document
           gem install minitest --version 6.0.6 --no-document
       - name: Install packaging tools
         run: |
@@ -111,7 +123,7 @@ jobs:
           ruby-version: '4.0'
       - name: Install shared packaging tools
         run: |
-          gem install native-packages --version 0.10.0 --no-document
+          gem install native-packages --version 0.14.1 --no-document
           # nfpm needs a newer Go than go.mod's minimum, and setup-go from v6
           # pins GOTOOLCHAIN=local, so let this one install fetch its toolchain.
           GOTOOLCHAIN=auto go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
