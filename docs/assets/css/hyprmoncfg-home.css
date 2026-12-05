@@ -51,9 +51,15 @@
 .hm-hero {
   max-width: var(--hm-max);
   margin: 0 auto;
-  padding: 64px 0 24px;
+  padding: 0 0 24px;
   text-align: center;
 }
+
+/* The theme's hero ends on the install line and the Star and Sponsor row;
+   the note, the links and the film follow it. */
+.hm-hero { margin-top: -40px; }
+.hm-hero .hm-note { margin-top: 0 !important; }
+.hm-hero .hm-after { margin-top: 10px; }
 
 .hm-hero-text { max-width: 820px; margin: 0 auto; }
 
@@ -373,5 +379,5 @@
   .hm-copy { padding: 8px 14px; }
   .hm { padding: 0 18px 72px; }
   .hm section { padding-top: 56px; }
-  .hm-hero { padding-top: 32px; gap: 28px; }
+  .hm-hero { margin-top: -28px; }
 }

@@ -1,16 +1,8 @@
 <div class="hm">
 
 <header class="hm-hero">
-  <div class="hm-hero-text">
-    <h1><span class="hm-name">hyprmoncfg:</span> multi&#8209;monitor layouts for&nbsp;Hyprland.</h1>
-    <p class="hm-sub">Drag your monitors into place once and save the setup as a profile. hyprmoncfg brings it back whenever those monitors plug in or your laptop lid closes.</p>
-    {% include hyprmoncfg/install_box.html %}
-    <div class="hm-badges">
-      {% include github_star_button.html show_count=true %}
-      {% include github_sponsor_button.html %}
-    </div>
-    <p class="hm-after">MIT licensed · <a href="{{ '/getting-started/' | relative_url }}">Getting started</a> · <a href="{{ '/omarchy/' | relative_url }}">Omarchy panel</a> · <a href="{{ '/what-is-hyprmoncfg/' | relative_url }}">What is hyprmoncfg?</a></p>
-  </div>
+  <p class="hm-note">For Ubuntu, Fedora, openSUSE and Arch, Omarchy included. It adds the signed <a href="https://pkgs.plenty.is">pkgs.plenty.is</a> repository, so updates come with your system. <a href="{{ '/getting-started/#install' | relative_url }}">Other distributions</a></p>
+  <p class="hm-after">MIT licensed · <a href="{{ '/omarchy/' | relative_url }}">Omarchy panel</a> · <a href="{{ '/what-is-hyprmoncfg/' | relative_url }}">What is hyprmoncfg?</a></p>
   <figure class="hm-hero-film">
     <video autoplay loop muted playsinline preload="metadata" poster="{{ '/assets/videos/hyprmoncfg-loop-poster.jpg' | relative_url }}" width="1600" height="900" aria-label="A desk with a laptop and two monitors beside the hyprmoncfg TUI. The monitors are plugged in, arranged, saved as a profile, and come back in the same arrangement." data-reduced-motion-still>
       <source src="{{ '/assets/videos/hyprmoncfg-loop.mp4' | relative_url }}" type="video/mp4">
@@ -178,29 +170,15 @@ hl.workspace_rule({
 
 <section class="hm-close">
   <h2>Arrange your monitors once. hyprmoncfg remembers.</h2>
-  {% include hyprmoncfg/install_box.html class="hm-install-close" %}
+  <div class="hm-install">
+    <div class="hm-cmd">
+      <code>curl -fsSL https://hyprmoncfg.dev/install&nbsp;|&nbsp;sh</code>
+      <button type="button" class="hm-copy">Copy</button>
+    </div>
+  </div>
   <p class="hm-after"><a href="{{ '/getting-started/' | relative_url }}">Getting started</a> · <a href="{{ '/omarchy/' | relative_url }}">Omarchy panel</a> · <a href="https://github.com/crmne/hyprmoncfg">Source</a></p>
 </section>
 
 </div>
 
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "hyprmoncfg",
-  "description": {{ page.description | jsonify }},
-  "url": "{{ site.url }}/",
-  "applicationCategory": "UtilitiesApplication",
-  "operatingSystem": "Linux",
-  "softwareVersion": "{{ site.data.release.version }}",
-  "license": "https://opensource.org/licenses/MIT",
-  "downloadUrl": "https://github.com/crmne/hyprmoncfg/releases/latest",
-  "codeRepository": "https://github.com/crmne/hyprmoncfg",
-  "image": "{{ site.url }}/assets/images/social-card.png",
-  "screenshot": "{{ site.url }}/assets/images/screenshots/layout-dark.png",
-  "author": { "@type": "Person", "name": "Carmine Paolino", "url": "https://paolino.me" },
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
 <script src="{{ '/assets/js/hyprmoncfg-home.js' | relative_url }}" defer></script>

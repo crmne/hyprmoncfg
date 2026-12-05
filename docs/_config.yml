@@ -45,8 +45,22 @@ defaults:
 jekyll_vitepress:
   versions:
     next: true
+  nav_cta:
+    text: Get started
+    url: /getting-started/
   seo:
     page_type: TechArticle
+    # The SoftwareApplication node on the home page's JSON-LD.
+    software:
+      type: SoftwareApplication
+      name: hyprmoncfg
+      category: UtilitiesApplication
+      operating_system: Linux
+      license: https://opensource.org/licenses/MIT
+      repository: https://github.com/crmne/hyprmoncfg
+      download_url: https://github.com/crmne/hyprmoncfg/releases/latest
+      screenshot: /assets/images/screenshots/layout-dark.png
+      free: true
     image:
       path: /assets/images/screenshots/layout-dark.png
       alt: hyprmoncfg visual monitor layout editor
