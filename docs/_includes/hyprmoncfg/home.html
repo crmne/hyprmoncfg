@@ -1,0 +1,205 @@
+<div class="hm">
+
+<header class="hm-hero">
+  <div class="hm-hero-text">
+    <h1><span class="hm-name">hyprmoncfg:</span> multi&#8209;monitor layouts for&nbsp;Hyprland.</h1>
+    <p class="hm-sub">Drag your monitors into place once and save the setup as a profile. hyprmoncfg brings it back whenever those monitors plug in or your laptop lid closes.</p>
+    {% include hyprmoncfg/install_box.html %}
+    <div class="hm-badges">
+      {% include github_star_button.html show_count=true %}
+      <a class="hm-trove" href="https://terminaltrove.com/hyprmoncfg/" target="_blank" rel="noreferrer"><img class="theme-image light" src="{{ '/assets/images/terminal-trove-tool-of-the-week-light.svg' | relative_url }}" alt="Terminal Trove Tool of the Week" width="183" height="48"><img class="theme-image dark" src="{{ '/assets/images/terminal-trove-tool-of-the-week-dark.svg' | relative_url }}" alt="Terminal Trove Tool of the Week" width="183" height="48"></a>
+    </div>
+    <p class="hm-after">MIT licensed · <a href="{{ '/getting-started/' | relative_url }}">Getting started</a> · <a href="{{ '/omarchy/' | relative_url }}">Omarchy panel</a> · <a href="{{ '/what-is-hyprmoncfg/' | relative_url }}">What is hyprmoncfg?</a></p>
+  </div>
+  <figure class="hm-hero-film">
+    <video autoplay loop muted playsinline preload="metadata" poster="{{ '/assets/videos/hyprmoncfg-loop-poster.jpg' | relative_url }}" width="1600" height="900" aria-label="A desk with a laptop and two monitors beside the hyprmoncfg TUI. The monitors are plugged in, arranged, saved as a profile, and come back in the same arrangement." data-reduced-motion-still>
+      <source src="{{ '/assets/videos/hyprmoncfg-loop.mp4' | relative_url }}" type="video/mp4">
+      <img src="{{ '/assets/videos/hyprmoncfg-loop-poster.jpg' | relative_url }}" alt="The hyprmoncfg TUI beside a desk with a laptop and two monitors." width="1600" height="900">
+    </video>
+    <figcaption>Animated rebuild of the TUI, checked against real captures, with sample displays.</figcaption>
+  </figure>
+</header>
+
+<section class="hm-problem">
+  <h2>Stop doing coordinate math in your Hyprland monitor config</h2>
+  <p>A 4K monitor at 1.33x scale is 2880 pixels wide, so the next one starts at x=2880. Center a 1080p panel beside it and you're dividing in your head.</p>
+  <p>Then you reboot, DP-1 and DP-2 swap, and your layout lands on the wrong screen. Plug into a projector and Hyprland guesses again.</p>
+</section>
+
+<section class="hm-scene">
+  <figure class="hm-shot">
+    <picture class="hm-light"><img src="{{ '/assets/images/home/layout-light.webp' | relative_url }}" alt="The hyprmoncfg layout editor with two sample monitors side by side and the Display controls for the selected one." width="1280" height="719" loading="lazy" decoding="async"></picture>
+    <picture class="hm-dark"><img src="{{ '/assets/images/home/layout-dark.webp' | relative_url }}" alt="The hyprmoncfg layout editor with two sample monitors side by side and the Display controls for the selected one." width="1280" height="719" loading="lazy" decoding="async"></picture>
+  </figure>
+  <div class="hm-copy-col">
+    <h2>Drag your Hyprland monitors where they sit on your desk</h2>
+    <p>Run <code>hyprmoncfg</code> and your monitors appear on a canvas. Drag them, and they snap edge to edge. Pick resolution, refresh, scale, rotation and mirroring from the modes each monitor really has.</p>
+    <p>Scale choices show only sharp scales, and a blurry one is marked.</p>
+    <p class="hm-more"><a href="{{ '/tui/' | relative_url }}">The layout editor</a></p>
+  </div>
+</section>
+
+<section class="hm-scene hm-flip">
+  <figure class="hm-term" aria-label="Terminal: enable the daemon, then the log as a monitor is plugged in">
+    <p class="hm-bar"><i></i><i></i><i></i><span>terminal</span></p>
+<pre><span class="ps">$</span> systemctl --user enable --now hyprmoncfgd
+
+<span class="ps">$</span> journalctl --user -fu hyprmoncfgd
+<span class="dim">11:57:21</span> monitor event received: monitoradded connector=DP-2
+<span class="dim">11:57:21</span> triggered: monitoradded:1,DP-2,Example Studio 32"
+<span class="dim">11:57:21</span> best profile "Desk" score=200
+<span class="dim">11:57:25</span> <b>applied profile: Desk</b></pre>
+  </figure>
+  <div class="hm-copy-col">
+    <h2>Plug in, and your layout is already there</h2>
+    <p>Save the setup as <code>Desk</code>. Turn on the daemon once. From then on it picks the matching profile when monitors plug in or the lid closes.</p>
+    <p>Profiles follow make, model and serial, so swapped connectors don't matter. A monitor it has never seen joins to the right, and your saved profile stays as it was.</p>
+    <p class="hm-more"><a href="{{ '/daemon/#profile-matching' | relative_url }}">How profiles are matched</a></p>
+  </div>
+</section>
+
+<section class="hm-scene">
+  <figure class="hm-term hm-modal" aria-label="The Keep or Revert prompt with its countdown">
+    <p class="hm-bar"><i></i><i></i><i></i><span>hyprmoncfg</span></p>
+    <div class="hm-keep">
+      <p class="t">Keep this profile?</p>
+      <p>Desk · the previous layout returns in <b class="hm-count" data-count>27</b> seconds</p>
+      <div class="hm-meter"><span data-meter></span></div>
+      <p class="hm-btns"><span class="on">[Keep]</span> <span>[Revert]</span></p>
+    </div>
+  </figure>
+  <div class="hm-copy-col">
+    <h2>Try a layout. It reverts unless you keep it.</h2>
+    <p>Every change is a preview. If the screen goes black, wait 30 seconds and you're back.</p>
+    <p>hyprmoncfg also checks that Hyprland reads the file it wrote, Lua or .conf, and rolls back if not. Your own monitors.conf is never replaced.</p>
+    <p class="hm-more"><a href="{{ '/tui/#keep-or-revert' | relative_url }}">Keep or Revert</a></p>
+  </div>
+</section>
+
+<section class="hm-scene hm-flip">
+  <figure class="hm-shot">
+    <picture class="hm-light"><img src="{{ '/assets/images/home/workspaces-light.webp' | relative_url }}" alt="The Workspaces page assigning workspaces 1 to 6 across two sample monitors." width="1280" height="719" loading="lazy" decoding="async"></picture>
+    <picture class="hm-dark"><img src="{{ '/assets/images/home/workspaces-dark.webp' | relative_url }}" alt="The Workspaces page assigning workspaces 1 to 6 across two sample monitors." width="1280" height="719" loading="lazy" decoding="async"></picture>
+  </figure>
+  <div class="hm-copy-col">
+    <h2>Workspaces follow your monitors</h2>
+    <p>Spread workspaces in order, interleave them, set them by hand, or give each monitor up to ten of its own.</p>
+    <p>When a monitor comes back, it shows the workspace it had.</p>
+    <p class="hm-more"><a href="{{ '/tui/#workspace-planner' | relative_url }}">The workspace planner</a></p>
+  </div>
+</section>
+
+<section class="hm-scene hm-wide">
+  <div class="hm-copy-col">
+    <h2>On Omarchy, your monitors live in the bar</h2>
+    <p>The hyprmoncfg panel shows your live layout and profile in the Omarchy bar. Expand it to arrange monitors, plan workspaces and pick profiles with the pointer.</p>
+    <p>No hyprmoncfg yet? The panel installs it for you.</p>
+    <p class="hm-more"><a href="{{ '/omarchy/' | relative_url }}">Set up monitors on Omarchy</a></p>
+  </div>
+  <figure class="hm-shot">
+    <img src="{{ '/assets/images/home/omarchy-panel.webp' | relative_url }}" alt="The hyprmoncfg panel open under the Omarchy bar, showing three sample monitors on its canvas and the Display controls." width="1400" height="729" loading="lazy" decoding="async">
+    <figcaption>The real panel with sample displays.</figcaption>
+  </figure>
+</section>
+
+<section class="hm-proof">
+  <h2>Packaged where you already install things</h2>
+  <ul class="hm-chans">
+    <li><a href="https://aur.archlinux.org/packages/hyprmoncfg-bin">AUR</a></li>
+    <li><a href="https://search.nixos.org/packages?query=hyprmoncfg">nixpkgs</a></li>
+    <li><a href="https://gitweb.gentoo.org/repo/proj/guru.git/tree/gui-apps/hyprmoncfg">Gentoo GURU</a></li>
+    <li><a href="https://github.com/Event-Horizon-VL/blackhole-vl">Void (Blackhole-vl)</a></li>
+    <li><a href="https://github.com/crmne/hyprmoncfg/releases/latest">.deb and .rpm</a></li>
+    <li><a href="{{ '/omarchy/' | relative_url }}">Omarchy plugins</a></li>
+  </ul>
+  <p>Picked as <a href="https://terminaltrove.com/hyprmoncfg/">Terminal Trove's Tool of the Week</a>. Every version has <a href="https://github.com/crmne/hyprmoncfg/releases">release notes</a>.</p>
+</section>
+
+<section class="hm-scene hm-config">
+  <div class="hm-copy-col">
+    <h2>Your profiles are plain files you can keep in dotfiles</h2>
+    <p>Profiles are JSON in <code>~/.config/hyprmoncfg/profiles/</code>, with <code>.conf</code> and <code>.lua</code> copies you can keep if you ever stop using hyprmoncfg.</p>
+    <p>Add the folder to chezmoi and every machine shares them.</p>
+    <p class="hm-more"><a href="{{ '/configuration-files/' | relative_url }}">Configuration files</a> · <a href="{{ '/dotfiles/' | relative_url }}">Dotfiles</a></p>
+  </div>
+  <div class="hm-code">
+    <p class="hm-file">~/.config/hyprmoncfg/profiles/desk.lua</p>
+<pre><code><span class="c">-- Generated by hyprmoncfg</span>
+
+hl.monitor({
+  output = <span class="s">"desc:Example Studio 32"</span>,
+  mode = <span class="s">"3840x2160@144.00"</span>,
+  position = <span class="s">"0x0"</span>,
+  scale = 1.5,
+  vrr = 0,
+})
+
+hl.monitor({
+  output = <span class="s">"desc:Example Laptop 14"</span>,
+  mode = <span class="s">"2880x1920@120.00"</span>,
+  position = <span class="s">"2560x240"</span>,
+  scale = 2,
+  vrr = 0,
+})
+
+hl.workspace_rule({
+  workspace = <span class="s">"1"</span>,
+  monitor = <span class="s">"desc:Example Studio 32"</span>,
+  default = true,
+  persistent = true,
+})</code></pre>
+  </div>
+</section>
+
+<section class="hm-else">
+  <h2>HDR, odd displays and laptops, handled</h2>
+  <ul>
+    <li><a href="{{ '/daemon/#displays-that-wont-stay-on' | relative_url }}"><b>Monitors that won't stay on</b></a> wake at 60 Hz first, then get their saved mode.</li>
+    <li><a href="{{ '/daemon/#displays-stuck-without-a-mode' | relative_url }}"><b>Screens stuck black after a replug</b></a> are reset with a console switch on aquamarine 0.15.0.</li>
+    <li><a href="{{ '/tui/#display-and-color-controls' | relative_url }}"><b>HDR and color per monitor</b></a>: color space, SDR brightness and saturation, luminance.</li>
+    <li><a href="{{ '/tui/#laptop-lids' | relative_url }}"><b>Laptop lids</b></a>: close it and the built-in panel turns off only when an external monitor is really working.</li>
+    <li><a href="{{ '/two-in-one/' | relative_url }}"><b>2-in-1s and tablets</b></a>: the panel turns with the device, touch and pen follow, and you can lock it.</li>
+    <li><a href="{{ '/virtual-desktops/' | relative_url }}"><b>Virtual desktops</b></a>: works beside hyprland-virtual-desktops.</li>
+    <li><a href="{{ '/ipc/' | relative_url }}"><b>Scripts and panels</b></a>: one daemon owns the writes; the CLI, TUI and panel talk to it over a versioned socket.</li>
+    <li><a href="{{ '/configuration-files/#commands-after-applying-a-profile' | relative_url }}"><b>Post-apply command</b></a>: run a script after a profile applies.</li>
+  </ul>
+</section>
+
+<section class="hm-else hm-skip">
+  <h2>What you don't have to run</h2>
+  <ul>
+    <li><b>A Python and GTK stack.</b> Two Go binaries; Hyprland is the one runtime dependency.</li>
+    <li><b>Connector names in your profiles.</b> Hardware identity instead.</li>
+    <li><b>A second program fighting over your monitors.</b> One writer; on Omarchy it pauses Omarchy's monitor watcher while it manages.</li>
+    <li><b>Hand edits to generated files.</b> You edit profiles; hyprmoncfg writes the rest.</li>
+  </ul>
+</section>
+
+<section class="hm-close">
+  <h2>Arrange your monitors once. hyprmoncfg remembers.</h2>
+  {% include hyprmoncfg/install_box.html class="hm-install-close" %}
+  <p class="hm-after"><a href="{{ '/getting-started/' | relative_url }}">Getting started</a> · <a href="{{ '/omarchy/' | relative_url }}">Omarchy panel</a> · <a href="https://github.com/crmne/hyprmoncfg">Source</a></p>
+</section>
+
+</div>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "hyprmoncfg",
+  "description": {{ page.description | jsonify }},
+  "url": "{{ site.url }}/",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Linux",
+  "softwareVersion": "{{ site.data.release.version }}",
+  "license": "https://opensource.org/licenses/MIT",
+  "downloadUrl": "https://github.com/crmne/hyprmoncfg/releases/latest",
+  "codeRepository": "https://github.com/crmne/hyprmoncfg",
+  "image": "{{ site.url }}/assets/images/social-card.png",
+  "screenshot": "{{ site.url }}/assets/images/screenshots/layout-dark.png",
+  "author": { "@type": "Person", "name": "Carmine Paolino", "url": "https://paolino.me" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script src="{{ '/assets/js/hyprmoncfg-home.js' | relative_url }}" defer></script>
