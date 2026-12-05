@@ -60,13 +60,15 @@
   });
   show(root.dataset.hmView === 'tui' ? 'tui' : 'panel');
 
-  // Pin the switch under the nav once its place above the install box scrolls away.
+  // Pin the switch under the nav only once the install box has scrolled
+  // past where the pinned switch sits, so it never covers the command.
   var slot = document.querySelector('.hm-view-slot');
   var bar = slot && slot.querySelector('.hm-view');
   if (!bar) return;
+  var install = document.querySelector('.VPHeroCta .VPHeroInstall') || slot;
   function pin() {
     var nav = parseFloat(getComputedStyle(root).getPropertyValue('--vp-nav-height')) || 64;
-    bar.classList.toggle('is-stuck', slot.getBoundingClientRect().top < nav + 10);
+    bar.classList.toggle('is-stuck', install.getBoundingClientRect().bottom < nav + 10 + bar.offsetHeight + 8);
   }
   window.addEventListener('scroll', pin, { passive: true });
   window.addEventListener('resize', pin);
