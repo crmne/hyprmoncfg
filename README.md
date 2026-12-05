@@ -65,7 +65,29 @@ both themes, workspace planning, and profiles.
 
 ## Install
 
-Arch Linux:
+Ubuntu, Fedora, openSUSE and Arch, Omarchy included:
+
+```bash
+curl -fsSL https://hyprmoncfg.dev/install | sh
+```
+
+It adds the signed [pkgs.plenty.is](https://pkgs.plenty.is) repository to apt,
+dnf, zypper or pacman and installs the `hyprmoncfg` package, so updates come with
+the rest of the system. It installs nothing where the distribution has no
+Hyprland package (Debian 12 and 13, Ubuntu 24.04, openSUSE Leap); Fedora gets
+Hyprland from a COPR such as `sdegler/hyprland`, so add that first. Add
+`--dry-run` after `sh -s --` to see the commands first.
+
+To add the repository by hand on Fedora:
+
+```bash
+sudo curl -fsSL https://pkgs.plenty.is/rpm/plenty.repo -o /etc/yum.repos.d/plenty.repo
+sudo dnf install hyprmoncfg
+```
+
+The steps for apt, zypper and pacman are on [pkgs.plenty.is](https://pkgs.plenty.is).
+
+From the AUR:
 
 ```bash
 yay -S hyprmoncfg-bin
@@ -73,15 +95,12 @@ yay -S hyprmoncfg-bin
 yay -S hyprmoncfg-git
 ```
 
+The AUR's `hyprmoncfg` is a source package with the same name as the
+repository's. With both configured, pacman prefers the repository, and AUR
+helpers upgrade only packages they installed.
+
 If a source-package upgrade fails with `Permission denied` while removing
 `src/go-mod`, see [recovering an AUR upgrade blocked by an old Go cache](PACKAGING.md#recovering-an-aur-upgrade-blocked-by-an-old-go-cache).
-
-Fedora COPR:
-
-```bash
-sudo dnf copr enable paolino/hyprmoncfg
-sudo dnf install hyprmoncfg
-```
 
 Nix / NixOS:
 
@@ -145,7 +164,7 @@ hyprmoncfg apply desk
 
 ## Enable automatic switching
 
-AUR, Fedora COPR, Nixpkgs, and Gentoo GURU:
+pkgs.plenty.is, the AUR, Nixpkgs, and Gentoo GURU:
 
 ```bash
 systemctl --user daemon-reload

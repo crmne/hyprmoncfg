@@ -8,6 +8,30 @@ nav_order: 1
 
 ## Install
 
+On Ubuntu, Fedora, openSUSE and Arch, Omarchy included:
+
+```bash
+curl -fsSL https://hyprmoncfg.dev/install | sh
+```
+
+It adds the signed [pkgs.plenty.is](https://pkgs.plenty.is) repository to apt,
+dnf, zypper or pacman and installs the `hyprmoncfg` package, so updates come with
+the rest of the system. It installs nothing where the distribution has no
+Hyprland package (Debian 12 and 13, Ubuntu 24.04, openSUSE Leap); Fedora gets
+Hyprland from a COPR such as `sdegler/hyprland`, so add that first. Add
+`--dry-run` after `sh -s --` to see the commands first.
+
+### Fedora
+
+To add the repository by hand:
+
+```bash
+sudo curl -fsSL https://pkgs.plenty.is/rpm/plenty.repo -o /etc/yum.repos.d/plenty.repo
+sudo dnf install hyprmoncfg
+```
+
+The steps for apt, zypper and pacman are on [pkgs.plenty.is](https://pkgs.plenty.is).
+
 ### Arch Linux
 
 ```bash
@@ -16,13 +40,6 @@ yay -S hyprmoncfg-bin
 
 ```bash
 yay -S hyprmoncfg-git
-```
-
-### Fedora COPR
-
-```bash
-sudo dnf copr enable paolino/hyprmoncfg
-sudo dnf install hyprmoncfg
 ```
 
 ### Nix / NixOS
@@ -150,7 +167,7 @@ Before you turn on automatic switching, make sure your profile library reflects 
 
 On laptops, you do not need a separate closed-lid profile. Save the profile for the monitors you attach at that desk. When the lid is closed and an external monitor is connected, hyprmoncfg forces the internal laptop panel off for the apply and moves workspaces away from it.
 
-AUR, Fedora COPR, Nixpkgs, and Gentoo GURU:
+pkgs.plenty.is, the AUR, Nixpkgs, and Gentoo GURU:
 
 ```bash
 systemctl --user daemon-reload

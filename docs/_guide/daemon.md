@@ -18,7 +18,7 @@ This is especially useful if you move between setups regularly. A conference pro
 
 ## Setup
 
-AUR, Fedora COPR, Nixpkgs, and Gentoo GURU:
+pkgs.plenty.is, the AUR, Nixpkgs, and Gentoo GURU:
 
 ```bash
 systemctl --user enable --now hyprmoncfgd
