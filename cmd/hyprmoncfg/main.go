@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/charmbracelet/x/term"
 	"io"
 	"os"
 	"os/signal"
@@ -274,6 +275,9 @@ func newApplyCmd(configDir *string, monitorsConf *string, hyprConfig *string) *c
 		Short: "Apply a saved profile",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := requireConfirmTerminal(confirmTimeout, cmd.InOrStdin()); err != nil {
+				return err
+			}
 			client, store, err := bootstrap(*configDir)
 			if err != nil {
 				return err
@@ -935,6 +939,24 @@ func runRemoteApply(cmd *cobra.Command, client *ipc.Client, target profile.Profi
 	}
 	fmt.Fprintln(cmd.OutOrStdout(), "Configuration reverted")
 	return errors.Join(confirmErr, revertErr)
+}
+
+// errConfirmNeedsTerminal stops apply before it changes anything when the
+// keep-or-revert question can't be answered: without a terminal the prompt
+// reads end of input at once and the new layout would be reverted.
+var errConfirmNeedsTerminal = errors.New("confirmation needs a terminal; rerun in one, or pass --confirm-timeout 0 to apply without the revert safety")
+
+// isTerminal reports whether input is a terminal. Tests replace it.
+var isTerminal = func(input io.Reader) bool {
+	file, ok := input.(*os.File)
+	return ok && term.IsTerminal(file.Fd())
+}
+
+func requireConfirmTerminal(confirmTimeout int, input io.Reader) error {
+	if confirmTimeout > 0 && !isTerminal(input) {
+		return errConfirmNeedsTerminal
+	}
+	return nil
 }
 
 func confirmApplyWithInput(timeoutSec int, input io.Reader, output io.Writer, signals <-chan os.Signal) (bool, error) {

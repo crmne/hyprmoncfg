@@ -162,6 +162,8 @@ Apply it later from the CLI:
 hyprmoncfg apply desk
 ```
 
+It asks you to keep the layout and reverts it if you don't, so run it in a terminal. From a script, pass `--confirm-timeout 0` to apply without asking.
+
 ## Enable automatic switching
 
 pkgs.plenty.is, the AUR, Nixpkgs, and Gentoo GURU:

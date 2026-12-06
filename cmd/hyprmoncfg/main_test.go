@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -115,5 +116,50 @@ func TestRenameCommandWithoutADaemon(t *testing.T) {
 	}
 	if _, err := store.Load("Studio"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestApplyRefusesWithoutTerminalBeforeChangingAnything(t *testing.T) {
+	configDir := filepath.Join(t.TempDir(), "never-created")
+	monitorsConf, hyprConfig := "", ""
+	cmd := newApplyCmd(&configDir, &monitorsConf, &hyprConfig)
+	cmd.SetIn(strings.NewReader(""))
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"Desk"})
+
+	err := cmd.Execute()
+	if !errors.Is(err, errConfirmNeedsTerminal) {
+		t.Fatalf("apply without a terminal: got %v, want %v", err, errConfirmNeedsTerminal)
+	}
+	if !strings.Contains(err.Error(), "--confirm-timeout 0") {
+		t.Fatalf("error should name the flag that skips confirmation: %v", err)
+	}
+	if _, statErr := os.Stat(configDir); !os.IsNotExist(statErr) {
+		t.Fatalf("apply touched the config directory before refusing: %v", statErr)
+	}
+}
+
+func TestRequireConfirmTerminal(t *testing.T) {
+	saved := isTerminal
+	defer func() { isTerminal = saved }()
+
+	for _, tc := range []struct {
+		name     string
+		timeout  int
+		terminal bool
+		wantErr  bool
+	}{
+		{"terminal with confirmation", 30, true, false},
+		{"no terminal with confirmation", 30, false, true},
+		{"no terminal without confirmation", 0, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isTerminal = func(io.Reader) bool { return tc.terminal }
+			err := requireConfirmTerminal(tc.timeout, strings.NewReader(""))
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("requireConfirmTerminal(%d) = %v, want error %v", tc.timeout, err, tc.wantErr)
+			}
+		})
 	}
 }
