@@ -56,6 +56,8 @@ Both `hyprmoncfg` and `hyprmoncfgd` use these variables when the corresponding f
 | `--confirm-timeout <seconds>` | Seconds to wait for confirmation before reverting (default: 30) |
 | `--confirm-timeout 0` | Disable the revert timer entirely |
 
+Confirmation reads your answer from the terminal. Without one, such as from a script or an agent's shell, `apply` stops before changing anything and asks you to rerun it in a terminal or pass `--confirm-timeout 0`.
+
 ## `hyprmoncfgd`
 
 The daemon. Runs in the foreground by default.
