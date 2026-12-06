@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crmne/hyprmoncfg/internal/hypr"
@@ -14,7 +14,7 @@ import (
 
 // Resolve pointer targets from the same rendered text that the user sees.
 func (m Model) visibleActionAt(x, y int, label string) bool {
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	lines := strings.Split(ansi.Strip(m.render()), "\n")
 	if y < 0 || y >= len(lines) {
 		return false
 	}

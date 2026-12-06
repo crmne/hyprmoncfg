@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/crmne/hyprmoncfg/internal/hypr"
 )
@@ -31,13 +31,13 @@ func BenchmarkLayoutDrag(b *testing.B) {
 		m := base
 		m.editOutputs = append([]editableOutput(nil), base.editOutputs...)
 		var model tea.Model = m
-		model, _ = model.Update(tea.MouseMsg{X: startX, Y: startY, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		model, _ = model.Update(tea.MouseClickMsg{X: startX, Y: startY, Button: tea.MouseLeft})
 		b.StartTimer()
 		for step := 1; step <= 60; step++ {
-			model, _ = model.Update(tea.MouseMsg{X: startX - step, Y: startY + step/6, Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft})
+			model, _ = model.Update(tea.MouseMotionMsg{X: startX - step, Y: startY + step/6, Button: tea.MouseLeft})
 			_ = model.View()
 		}
-		model, _ = model.Update(tea.MouseMsg{X: startX - 60, Y: startY + 10, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
+		model, _ = model.Update(tea.MouseReleaseMsg{X: startX - 60, Y: startY + 10, Button: tea.MouseLeft})
 		_ = model.View()
 	}
 }
@@ -58,9 +58,9 @@ func BenchmarkDragMotionUpdate(b *testing.B) {
 	inner := canvas.inner(base.styles.inactivePane)
 	startX, startY := inner.x+rect.x+2, inner.y+rect.y+1
 	var model tea.Model = base
-	model, _ = model.Update(tea.MouseMsg{X: startX, Y: startY, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	model, _ = model.Update(tea.MouseClickMsg{X: startX, Y: startY, Button: tea.MouseLeft})
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		model, _ = model.Update(tea.MouseMsg{X: startX - i%60, Y: startY + i%7, Action: tea.MouseActionMotion, Button: tea.MouseButtonLeft})
+		model, _ = model.Update(tea.MouseMotionMsg{X: startX - i%60, Y: startY + i%7, Button: tea.MouseLeft})
 	}
 }

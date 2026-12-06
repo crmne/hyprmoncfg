@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/crmne/hyprmoncfg/internal/hypr"
 	"github.com/crmne/hyprmoncfg/internal/profile"
@@ -47,8 +47,8 @@ func outputIndexNamed(t *testing.T, m Model, name string) int {
 	return -1
 }
 
-func mouseAt(x, y int, action tea.MouseAction) tea.MouseMsg {
-	return tea.MouseMsg{X: x, Y: y, Action: action, Button: tea.MouseButtonLeft}
+func mouseAt(x, y int, action mouseAction) mouseEvent {
+	return mouseEvent{X: x, Y: y, Action: action, Button: tea.MouseLeft}
 }
 
 // A long drag keeps the card under the pointer the whole way: the stage
@@ -62,12 +62,12 @@ func TestLongDragKeepsTheCardUnderThePointer(t *testing.T) {
 	rect := r.rectOf(m, side)
 	startX, startY := r.inner.x+rect.x+3, r.inner.y+rect.y+2
 	grab := startX - (r.inner.x + rect.x)
-	next, _ := m.updateMouse(mouseAt(startX, startY, tea.MouseActionPress))
+	next, _ := m.updateMouse(mouseAt(startX, startY, mousePress))
 	m = mustModel(t, next)
 	orig := m.editOutputs[side]
 
 	for step := 1; step <= 40; step++ {
-		next, _ = m.updateMouse(mouseAt(startX+step, startY+step/8, tea.MouseActionMotion))
+		next, _ = m.updateMouse(mouseAt(startX+step, startY+step/8, mouseMotion))
 		m = mustModel(t, next)
 		card := r.rectOf(m, side)
 		if got := r.inner.x + card.x + grab; got != startX+step {
@@ -77,10 +77,10 @@ func TestLongDragKeepsTheCardUnderThePointer(t *testing.T) {
 
 	// Jitter back and forth must not accumulate rounding.
 	for _, dx := range []int{-7, 13, -2, 9, -13} {
-		next, _ = m.updateMouse(mouseAt(startX+40+dx, startY+5, tea.MouseActionMotion))
+		next, _ = m.updateMouse(mouseAt(startX+40+dx, startY+5, mouseMotion))
 		m = mustModel(t, next)
 	}
-	next, _ = m.updateMouse(mouseAt(startX+40, startY+5, tea.MouseActionMotion))
+	next, _ = m.updateMouse(mouseAt(startX+40, startY+5, mouseMotion))
 	m = mustModel(t, next)
 	d := m.drag
 	wantX, wantY := d.dragTarget(startX+40, startY+5)
@@ -92,7 +92,7 @@ func TestLongDragKeepsTheCardUnderThePointer(t *testing.T) {
 	}
 
 	// Far from any edge, the drop lands exactly where the pointer is.
-	next, _ = m.updateMouse(mouseAt(startX+40, startY+5, tea.MouseActionRelease))
+	next, _ = m.updateMouse(mouseAt(startX+40, startY+5, mouseRelease))
 	m = mustModel(t, next)
 	if m.drag != nil || m.editOutputs[side].X != wantX || m.editOutputs[side].Y != wantY {
 		t.Fatalf("dropped at %d,%d, want %d,%d", m.editOutputs[side].X, m.editOutputs[side].Y, wantX, wantY)
@@ -109,7 +109,7 @@ func TestDragMotionDoesBoundedWork(t *testing.T) {
 	side := outputIndexNamed(t, r.m, "DP-2")
 	rect := r.rectOf(r.m, side)
 	startX, startY := r.inner.x+rect.x+3, r.inner.y+rect.y+2
-	next, _ := r.m.updateMouse(mouseAt(startX, startY, tea.MouseActionPress))
+	next, _ := r.m.updateMouse(mouseAt(startX, startY, mousePress))
 	m := mustModel(t, next)
 	i := 0
 	allocs := testing.AllocsPerRun(1000, func() {
@@ -135,12 +135,12 @@ func TestDropOnADisplayMatchesThePanelResolution(t *testing.T) {
 	deskRect := r.rectOf(m, desk)
 	startX, startY := r.inner.x+rect.x+3, r.inner.y+rect.y+2
 	endX, endY := r.inner.x+deskRect.x+deskRect.w/2, r.inner.y+deskRect.y+deskRect.h/2
-	next, _ := m.updateMouse(mouseAt(startX, startY, tea.MouseActionPress))
+	next, _ := m.updateMouse(mouseAt(startX, startY, mousePress))
 	m = mustModel(t, next)
 	d := *m.drag
-	next, _ = m.updateMouse(mouseAt(endX, endY, tea.MouseActionMotion))
+	next, _ = m.updateMouse(mouseAt(endX, endY, mouseMotion))
 	m = mustModel(t, next)
-	next, _ = m.updateMouse(mouseAt(endX, endY, tea.MouseActionRelease))
+	next, _ = m.updateMouse(mouseAt(endX, endY, mouseRelease))
 	m = mustModel(t, next)
 
 	if err := profile.ValidateLayout(m.currentProfileOutputs()); err != nil {
@@ -167,11 +167,11 @@ func TestDropNearAnEdgeSnapsFlush(t *testing.T) {
 	_ = desk
 	rect := r.rectOf(m, side)
 	startX, startY := r.inner.x+rect.x+3, r.inner.y+rect.y+2
-	next, _ := m.updateMouse(mouseAt(startX, startY, tea.MouseActionPress))
+	next, _ := m.updateMouse(mouseAt(startX, startY, mousePress))
 	m = mustModel(t, next)
-	next, _ = m.updateMouse(mouseAt(startX+1, startY, tea.MouseActionMotion))
+	next, _ = m.updateMouse(mouseAt(startX+1, startY, mouseMotion))
 	m = mustModel(t, next)
-	next, _ = m.updateMouse(mouseAt(startX+1, startY, tea.MouseActionRelease))
+	next, _ = m.updateMouse(mouseAt(startX+1, startY, mouseRelease))
 	m = mustModel(t, next)
 	deskW, _ := m.editOutputs[desk].logicalSize()
 	if m.editOutputs[side].X != deskW || m.editOutputs[side].Y != 0 {
@@ -188,9 +188,9 @@ func TestClickWithoutDragDoesNotMove(t *testing.T) {
 	m.editOutputs[side].X += 7 // within snap distance of the edge
 	rect := r.rectOf(m, side)
 	x, y := r.inner.x+rect.x+3, r.inner.y+rect.y+2
-	next, _ := m.updateMouse(mouseAt(x, y, tea.MouseActionPress))
+	next, _ := m.updateMouse(mouseAt(x, y, mousePress))
 	m = mustModel(t, next)
-	next, _ = m.updateMouse(mouseAt(x, y, tea.MouseActionRelease))
+	next, _ = m.updateMouse(mouseAt(x, y, mouseRelease))
 	m = mustModel(t, next)
 	if m.editOutputs[side].X != 3847 || m.dirty {
 		t.Fatalf("a click moved the display to %d (dirty %v)", m.editOutputs[side].X, m.dirty)
@@ -205,18 +205,18 @@ func TestKeyboardMovesNeverOverlap(t *testing.T) {
 	_ = desk
 	_, _ = side, desk
 	m.selectedOutput = side
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyLeft})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyLeft})
 	m = mustModel(t, next)
 	if m.editOutputs[side].X != 3840 || m.statusErr {
 		t.Fatalf("nudge into a neighbour should resolve, got X=%d status %q", m.editOutputs[side].X, m.status)
 	}
-	next, _ = m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'0'}})
+	next, _ = m.updateLayoutKeys(textKey("0"))
 	m = mustModel(t, next)
 	if m.statusErr || profile.ValidateLayout(m.currentProfileOutputs()) != nil {
 		t.Fatal("moving to occupied origin must resolve without an error")
 	}
 	oldX := m.editOutputs[side].X
-	next, _ = m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRight})
+	next, _ = m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyRight})
 	m = mustModel(t, next)
 	if m.editOutputs[side].X != oldX+100 || m.statusErr {
 		t.Fatalf("a free nudge should move, got X=%d", m.editOutputs[side].X)
@@ -234,7 +234,7 @@ func TestPlaceBesideUsesTheSharedPlacement(t *testing.T) {
 	if !ok {
 		t.Fatal("no anchor")
 	}
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyDown, Alt: true})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyDown, Mod: tea.ModAlt})
 	m = mustModel(t, next)
 	if m.editOutputs[side].X != x || m.editOutputs[side].Y != y {
 		t.Fatalf("placed at %d,%d, shared rule says %d,%d", m.editOutputs[side].X, m.editOutputs[side].Y, x, y)
@@ -252,7 +252,7 @@ func TestInspectorEditsNeverCreateOverlap(t *testing.T) {
 	m.inspectorField = 7
 	m.activateInspectorField()
 	m.input.Input.SetValue("100")
-	next, _ := m.updateNumericInputKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ := m.updateNumericInputKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = mustModel(t, next)
 	if m.mode != modeMain || m.statusErr || profile.ValidateLayout(m.currentProfileOutputs()) != nil {
 		t.Fatalf("typed overlap should resolve, got mode %v X=%d", m.mode, m.editOutputs[desk].X)

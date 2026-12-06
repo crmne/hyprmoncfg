@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crmne/hyprmoncfg/internal/hypr"
@@ -28,7 +28,7 @@ func scalePillModel(t *testing.T, width, height int, scale float64) Model {
 // The Scale row shows Omarchy's presets mapped onto the display, then More….
 func TestScaleRowShowsThePresetPills(t *testing.T) {
 	m := scalePillModel(t, 158, 37, 1.5)
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.View().Content)
 	// Wide inspectors may wrap the row; the pills keep their order.
 	lines, _ := m.renderScaleRow(m.editOutputs[0], 200, false, true)
 	if got := ansi.Strip(lines[0]); got != " 1x   1.25x   1.5x   1.6x   2x   3x   More… " {
@@ -53,7 +53,7 @@ func TestCurrentScaleOutsideThePresetsShowsOnMore(t *testing.T) {
 	}
 
 	m = scalePillModel(t, 158, 37, 1.33)
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.View().Content)
 	requireContains(t, view, " 1.33x ⚠… ", "⚠ Blurry")
 	if m.editOutputs[0].Scale != 1.33 {
 		t.Fatal("rendering rewrote the scale")
@@ -66,7 +66,7 @@ func TestScaleRowKeepsItsPillCountWhileStepping(t *testing.T) {
 	_, spans := m.renderScaleRow(m.editOutputs[0], 200, false, true)
 	want := len(spans)
 	for i := 0; i < 20; i++ {
-		next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRight})
+		next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyRight})
 		m = mustModel(t, next)
 		if _, spans := m.renderScaleRow(m.editOutputs[0], 200, false, true); len(spans) != want {
 			t.Fatalf("at %v the row has %d pills, want %d", m.editOutputs[0].Scale, len(spans), want)
@@ -80,7 +80,7 @@ func TestScaleArrowsWalkTheFullSharpList(t *testing.T) {
 	m := scalePillModel(t, 158, 37, 1)
 	walked := []float64{m.editOutputs[0].Scale}
 	for i := 0; i < 30; i++ {
-		next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}})
+		next, _ := m.updateLayoutKeys(textKey("l"))
 		m = mustModel(t, next)
 		if s := m.editOutputs[0].Scale; s != walked[len(walked)-1] {
 			walked = append(walked, s)
@@ -90,12 +90,12 @@ func TestScaleArrowsWalkTheFullSharpList(t *testing.T) {
 		t.Fatalf("l walked %v, want the backend list %v", walked, want)
 	}
 	m.editOutputs[0].Scale = 1
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyLeft})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyLeft})
 	if got := mustModel(t, next).editOutputs[0].Scale; got != 1 {
 		t.Fatalf("left of 1x should stay at 1 (no sub-1 scales), got %v", got)
 	}
 	m.editOutputs[0].Scale = 1.33
-	next, _ = m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRight})
+	next, _ = m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyRight})
 	if got := mustModel(t, next).editOutputs[0].Scale; got != 1.33333 {
 		t.Fatalf("right of an unsharp 1.33 is the next listed scale, got %v", got)
 	}
@@ -104,7 +104,7 @@ func TestScaleArrowsWalkTheFullSharpList(t *testing.T) {
 // Enter and More… open the full sharp list; Custom… types any value.
 func TestMoreOpensTheFullSharpList(t *testing.T) {
 	m := scalePillModel(t, 158, 37, 1.5)
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = mustModel(t, next)
 	if m.mode != modeModePicker || m.picker.FieldIndex != 2 {
 		t.Fatal("Enter on Scale should open the scale list")
@@ -121,12 +121,12 @@ func TestMoreOpensTheFullSharpList(t *testing.T) {
 
 	m = scalePillModel(t, 158, 37, 1.5)
 	inspector, _ := m.layoutInspectorRect()
-	x, y := findVisiblePositionBelow(t, m.View(), "More…", inspector.y)
+	x, y := findVisiblePositionBelow(t, m.View().Content, "More…", inspector.y)
 	next, _ = m.updateMouse(mousePressAt(x+1, y))
 	if got := mustModel(t, next); got.mode != modeModePicker {
 		t.Fatal("clicking More… should open the scale list")
 	}
-	x, y = findVisiblePositionBelow(t, m.View(), " 2x ", inspector.y)
+	x, y = findVisiblePositionBelow(t, m.View().Content, " 2x ", inspector.y)
 	next, _ = m.updateMouse(mousePressAt(x+1, y))
 	if got := mustModel(t, next).editOutputs[0].Scale; got != 2 {
 		t.Fatalf("clicking 2x set %v", got)
@@ -145,7 +145,7 @@ func TestScalePillLabelsStayDistinct(t *testing.T) {
 // around the selection and marks what is hidden.
 func TestScaleRowFitsSmallTerminals(t *testing.T) {
 	m := scalePillModel(t, 80, 24, 2)
-	view := m.View()
+	view := m.View().Content
 	requireContains(t, ansi.Strip(view), " 2x ", "More…")
 	if h := lipgloss.Height(view); h > 24 {
 		t.Fatalf("height %d", h)
@@ -170,17 +170,17 @@ func TestChoiceRowsClampArrowsAndWrapEnter(t *testing.T) {
 	m := scalePillModel(t, 158, 37, 1)
 	m.inspectorField = 5
 	m.editOutputs[0].VRR = 3
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRight})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyRight})
 	m = mustModel(t, next)
 	if m.editOutputs[0].VRR != 3 {
 		t.Fatal("right on the last option should stay")
 	}
-	next, _ = m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ = m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = mustModel(t, next)
 	if m.editOutputs[0].VRR != -1 {
 		t.Fatal("Enter on the last option should wrap to the first")
 	}
-	next, _ = m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
+	next, _ = m.updateLayoutKeys(textKey("h"))
 	if mustModel(t, next).editOutputs[0].VRR != -1 {
 		t.Fatal("h on the first option should stay")
 	}

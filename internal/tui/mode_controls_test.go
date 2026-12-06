@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crmne/hyprmoncfg/internal/hypr"
@@ -73,17 +73,17 @@ func TestResolutionChangeKeepsTheRateOrTakesTheHighest(t *testing.T) {
 
 func TestResolutionRowWrapsAndPickerSelects(t *testing.T) {
 	m := modeTestModel(t, 158, 37)
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.View().Content)
 	requireContains(t, view, "Resolution", "3840x2160", "Refresh", " 60Hz ", " 120Hz ", " 144Hz ")
 
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyLeft})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyLeft})
 	m = mustModel(t, next)
 	if got := resolutionKey(m.editOutputs[0].DisplayMode()); got != "1080x1920" {
 		t.Fatalf("left from the best resolution wraps to the last, got %s", got)
 	}
 
 	m = modeTestModel(t, 158, 37)
-	next, _ = m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ = m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = mustModel(t, next)
 	if m.mode != modeModePicker || m.picker.FieldIndex >= 0 {
 		t.Fatal("Enter on Resolution opens the resolution list")
@@ -91,7 +91,7 @@ func TestResolutionRowWrapsAndPickerSelects(t *testing.T) {
 	if items := m.picker.List.Items(); len(items) != 4 {
 		t.Fatalf("one item per resolution, got %d", len(items))
 	}
-	requireContains(t, ansi.Strip(m.View()), "Select Resolution")
+	requireContains(t, ansi.Strip(m.View().Content), "Select Resolution")
 	m.picker.List.Select(1)
 	m.commitModePicker()
 	if got := m.editOutputs[0].DisplayMode(); got != "2560x1440@144.00Hz" {
@@ -102,17 +102,17 @@ func TestResolutionRowWrapsAndPickerSelects(t *testing.T) {
 func TestRefreshRowClampsArrowsWrapsEnterAndTakesClicks(t *testing.T) {
 	m := modeTestModel(t, 158, 37)
 	m.inspectorField = fieldRefresh
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRight})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyRight})
 	m = mustModel(t, next)
 	if m.editOutputs[0].Refresh != 144 {
 		t.Fatal("right on the fastest rate stays")
 	}
-	next, _ = m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ = m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = mustModel(t, next)
 	if m.editOutputs[0].Refresh != 60 {
 		t.Fatalf("Enter on the last rate wraps to the first, got %v", m.editOutputs[0].Refresh)
 	}
-	next, _ = m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
+	next, _ = m.updateLayoutKeys(textKey("h"))
 	m = mustModel(t, next)
 	if m.editOutputs[0].Refresh != 60 {
 		t.Fatal("h on the slowest rate stays")
@@ -122,7 +122,7 @@ func TestRefreshRowClampsArrowsWrapsEnterAndTakesClicks(t *testing.T) {
 	}
 
 	inspector, _ := m.layoutInspectorRect()
-	x, y := findVisiblePositionBelow(t, m.View(), " 120Hz ", inspector.y)
+	x, y := findVisiblePositionBelow(t, m.View().Content, " 120Hz ", inspector.y)
 	next, _ = m.updateMouse(mousePressAt(x+1, y))
 	if got := mustModel(t, next).editOutputs[0].Refresh; got != 120 {
 		t.Fatalf("clicking 120Hz set %v", got)
@@ -131,7 +131,7 @@ func TestRefreshRowClampsArrowsWrapsEnterAndTakesClicks(t *testing.T) {
 
 func TestModeControlsFitSmallTerminals(t *testing.T) {
 	m := modeTestModel(t, 80, 24)
-	view := m.View()
+	view := m.View().Content
 	requireContains(t, ansi.Strip(view), "Resolution", "Refresh", "144Hz")
 	if h := lipgloss.Height(view); h > 24 {
 		t.Fatalf("height %d", h)

@@ -26,7 +26,7 @@ func TestLayoutNamesAnEnabledDisplayWithoutAMode(t *testing.T) {
 	modeless.Width, modeless.Height = 0, 0
 	m := paneTestModel(t, tabLayout, []hypr.Monitor{paneTestDesk, modeless}, nil)
 	m.selectedOutput = 0
-	view := m.View()
+	view := m.View().Content
 	dumpView(t, "modeless", view)
 	plain := ansi.Strip(view)
 	requireContains(t, plain, "[ "+modeless.Name+"  No usable signal")
@@ -45,7 +45,7 @@ func TestLayoutCardExplainsASteppedDownDisplay(t *testing.T) {
 		paneTestDesk.Name: {Reason: "dropping", Running: "at 120 Hz without VRR"},
 	}
 	m.selectedOutput = 1
-	view := m.View()
+	view := m.View().Content
 	dumpView(t, "fallback", view)
 	requireContains(t, ansi.Strip(view), "running at 120 Hz without VRR")
 	for _, output := range m.editOutputs {
@@ -77,7 +77,7 @@ func TestRefreshKeepsDaemonFallbacksUntilTheDaemonAnswersAgain(t *testing.T) {
 	if len(m.fallbacks) != 0 {
 		t.Fatal("a stopped daemon runs nothing stepped down")
 	}
-	if !strings.Contains(ansi.Strip(m.View()), paneTestDesk.Name) {
+	if !strings.Contains(ansi.Strip(m.View().Content), paneTestDesk.Name) {
 		t.Fatal("view lost the display")
 	}
 }

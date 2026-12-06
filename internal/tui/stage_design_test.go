@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crmne/hyprmoncfg/internal/hypr"
@@ -58,7 +58,7 @@ func TestTinyStageCardsKeepWorkspaceIDs(t *testing.T) {
 	m.workspaceEdit.Strategy = profile.WorkspaceStrategySequential
 	m.workspaceEdit.MaxWorkspaces, m.workspaceEdit.GroupSize = 6, 3
 	m.width, m.height = 80, 24
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.View().Content)
 	if !strings.Contains(view, "1,2,3") && !strings.Contains(view, " 1   2   3 ") {
 		t.Fatalf("workspace IDs missing from small stage:\n%s", view)
 	}
@@ -68,14 +68,14 @@ func TestClosedSetsRenderAsChoiceRows(t *testing.T) {
 	m := paneTestModel(t, tabLayout, []hypr.Monitor{paneTestDesk}, nil)
 	m.width, m.height = 158, 37
 	m.layoutFocus = layoutFocusInspector
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.View().Content)
 	requireContains(t, view, " On   Off ", " Off   On   Fullscreen ", "Normal", "1x")
 
 	m.inspectorTab = inspectorTabColor
 	m.inspectorField = 3
-	requireContains(t, ansi.Strip(m.View()), " 8-bit   10-bit ")
+	requireContains(t, ansi.Strip(m.View().Content), " 8-bit   10-bit ")
 	m.width = 200
-	requireContains(t, ansi.Strip(m.View()), " Default   Gamma 2.2   sRGB ")
+	requireContains(t, ansi.Strip(m.View().Content), " Default   Gamma 2.2   sRGB ")
 
 	// A row too narrow for its options falls back to the selected value.
 	if _, _, ok := m.renderChoiceRow(18, "auto", 20, false); ok {
@@ -93,14 +93,14 @@ func TestChoiceRowsCycleByKeyAndSelectByPointer(t *testing.T) {
 	m.layoutFocus = layoutFocusInspector
 	m.inspectorField = 5
 
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = mustModel(t, next)
 	if m.editOutputs[0].VRR != 1 || m.mode != modeMain {
 		t.Fatalf("Enter should cycle VRR in place, got VRR=%d mode=%v", m.editOutputs[0].VRR, m.mode)
 	}
 
 	inspector, _ := m.layoutInspectorRect()
-	x, y := findVisiblePositionBelow(t, m.View(), "Fullscreen", inspector.y)
+	x, y := findVisiblePositionBelow(t, m.View().Content, "Fullscreen", inspector.y)
 	next, _ = m.updateMouse(mousePressAt(x+1, y))
 	m = mustModel(t, next)
 	if m.editOutputs[0].VRR != 2 || !m.dirty {
@@ -117,7 +117,7 @@ func TestVRRRowOffersFollowGlobalAndFullscreenGames(t *testing.T) {
 	m.inspectorField = 5
 	m.editOutputs[0].VRR = 2
 
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = mustModel(t, next)
 	if m.editOutputs[0].VRR != 3 {
 		t.Fatalf("Enter after Fullscreen should pick Fullscreen (games), got VRR=%d", m.editOutputs[0].VRR)
@@ -127,14 +127,14 @@ func TestVRRRowOffersFollowGlobalAndFullscreenGames(t *testing.T) {
 	}
 
 	inspector, _ := m.layoutInspectorRect()
-	x, y := findVisiblePositionBelow(t, m.View(), "Follow global", inspector.y)
+	x, y := findVisiblePositionBelow(t, m.View().Content, "Follow global", inspector.y)
 	next, _ = m.updateMouse(mousePressAt(x+1, y))
 	m = mustModel(t, next)
 	if m.editOutputs[0].VRR != -1 {
 		t.Fatalf("clicking Follow global should select it, got VRR=%d", m.editOutputs[0].VRR)
 	}
 
-	x, y = findVisiblePositionBelow(t, m.View(), "Fullscreen (games)", inspector.y)
+	x, y = findVisiblePositionBelow(t, m.View().Content, "Fullscreen (games)", inspector.y)
 	next, _ = m.updateMouse(mousePressAt(x+1, y))
 	m = mustModel(t, next)
 	if m.editOutputs[0].VRR != 3 {
@@ -168,10 +168,10 @@ func TestShiftArrowsMovePositionByOnePixel(t *testing.T) {
 	m := paneTestModel(t, tabLayout, []hypr.Monitor{paneTestDesk}, nil)
 	m.layoutFocus = layoutFocusInspector
 	m.inspectorField = 7
-	next, _ := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyShiftRight})
+	next, _ := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModShift})
 	m = mustModel(t, next)
 	m.inspectorField = 8
-	next, _ = m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyShiftLeft})
+	next, _ = m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyLeft, Mod: tea.ModShift})
 	m = mustModel(t, next)
 	if m.editOutputs[0].X != 1 || m.editOutputs[0].Y != -1 {
 		t.Fatalf("expected 1px steps, got %d,%d", m.editOutputs[0].X, m.editOutputs[0].Y)
@@ -188,13 +188,13 @@ func TestPositionEntryEditsInPlace(t *testing.T) {
 	if m.mode != modeNumericInput || m.input == nil {
 		t.Fatal("Enter on Position X should start exact entry")
 	}
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.View().Content)
 	requireContains(t, view, "Monitor Layout", "Hardware", "px")
 	if strings.Contains(view, "Set Position X") {
 		t.Fatal("position entry should not cover the stage with a dialog")
 	}
 	m.input.Input.SetValue("5000")
-	next, _ := m.updateNumericInputKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ := m.updateNumericInputKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = mustModel(t, next)
 	if m.editOutputs[m.selectedOutput].X != 5000 || m.mode != modeMain {
 		t.Fatalf("typed position not applied, got X=%d mode=%v", m.editOutputs[m.selectedOutput].X, m.mode)
@@ -215,7 +215,7 @@ func confirmTestModel(t *testing.T, width, height int) Model {
 func TestKeepRevertShowsCountdownAndButtonsAtEverySize(t *testing.T) {
 	for _, size := range [][2]int{{158, 37}, {80, 24}, {60, 16}, {60, 12}} {
 		m := confirmTestModel(t, size[0], size[1])
-		view := m.View()
+		view := m.View().Content
 		plain := ansi.Strip(view)
 		requireContains(t, plain, "Keep this profile?", "Desk · the previous", "15s", confirmKeepLabel, confirmRevertLabel)
 		if w := maxRenderedLineWidth(view); w > m.terminalWidth() {
@@ -237,7 +237,7 @@ func TestKeepRevertCountdownFollowsTheClock(t *testing.T) {
 	m := confirmTestModel(t, 80, 24)
 	later := m.pending.deadline.Add(-4 * time.Second)
 	m.now = func() time.Time { return later }
-	requireContains(t, ansi.Strip(m.View()), "returns in 4 seconds", " 4s")
+	requireContains(t, ansi.Strip(m.View().Content), "returns in 4 seconds", " 4s")
 	gone := m.pending.deadline.Add(time.Second)
 	m.now = func() time.Time { return gone }
 	if _, cmd := m.Update(tickMsg(gone)); cmd == nil {
@@ -247,14 +247,14 @@ func TestKeepRevertCountdownFollowsTheClock(t *testing.T) {
 
 func TestKeepAndRevertButtonsWorkWithThePointer(t *testing.T) {
 	m := confirmTestModel(t, 80, 24)
-	x, y := findVisiblePosition(t, m.View(), confirmKeepLabel)
+	x, y := findVisiblePosition(t, m.View().Content, confirmKeepLabel)
 	next, _ := m.updateMouse(mousePressAt(x+1, y))
 	if got := mustModel(t, next); got.mode != modeMain || got.pending != nil {
 		t.Fatalf("Keep click should confirm, got mode=%v pending=%v", got.mode, got.pending)
 	}
 
 	m = confirmTestModel(t, 80, 24)
-	x, y = findVisiblePosition(t, m.View(), confirmRevertLabel)
+	x, y = findVisiblePosition(t, m.View().Content, confirmRevertLabel)
 	if _, cmd := m.updateMouse(mousePressAt(x+1, y)); cmd == nil {
 		t.Fatal("Revert click should start the revert")
 	}
@@ -264,12 +264,12 @@ func TestDeleteDialogButtonsWorkWithThePointer(t *testing.T) {
 	p := profile.FromState("Desk", []hypr.Monitor{paneTestDesk}, nil)
 	m := paneTestModel(t, tabProfiles, []hypr.Monitor{paneTestDesk}, []profile.Profile{p})
 	m.mode, m.deleteProfileName = modeDeleteConfirm, "Desk"
-	x, y := findVisiblePosition(t, m.View(), deleteCancelLabel)
+	x, y := findVisiblePosition(t, m.View().Content, deleteCancelLabel)
 	next, cmd := m.updateMouse(mousePressAt(x+1, y))
 	if got := mustModel(t, next); got.mode != modeMain || cmd != nil {
 		t.Fatal("Cancel must close without deleting")
 	}
-	x, y = findVisiblePosition(t, m.View(), deleteConfirmLabel)
+	x, y = findVisiblePosition(t, m.View().Content, deleteConfirmLabel)
 	if _, cmd := m.updateMouse(mousePressAt(x+1, y)); cmd == nil {
 		t.Fatal("Delete profile click must start the deletion")
 	}
@@ -300,7 +300,7 @@ func TestSaveDialogHelpFitsSmallTerminals(t *testing.T) {
 		m := paneTestModel(t, tabLayout, []hypr.Monitor{paneTestDesk}, []profile.Profile{desk})
 		m.width, m.height = size[0], size[1]
 		next, _ := m.openSaveDialog()
-		view := next.(*Model).View()
+		view := next.(*Model).View().Content
 		requireContains(t, ansi.Strip(view), "[Save & Apply]", "Esc cancels.")
 		if h := lipgloss.Height(view); h > m.height {
 			t.Fatalf("%v: save dialog height %d exceeds terminal", size, h)

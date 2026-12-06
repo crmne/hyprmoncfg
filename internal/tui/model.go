@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crmne/hyprmoncfg/internal/apply"
@@ -448,16 +448,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.saveDialog != nil {
 			m.saveDialog.List.SetSize(m.saveDialogListWidth(), clampInt(defaultHeight(m.height)-18, 3, 10))
-			m.saveDialog.Input.Width = m.saveDialogInputWidth()
+			m.saveDialog.Input.SetWidth(m.saveDialogInputWidth())
 		}
 		if m.input != nil {
-			m.input.Input.Width = m.numericInputWidthFor(m.input.Kind)
+			m.input.Input.SetWidth(m.numericInputWidthFor(m.input.Kind))
 		}
 		if m.execInput != nil {
-			m.execInput.Input.Width = clampInt(m.modalMaxWidth()-16, 24, 72)
+			m.execInput.Input.SetWidth(clampInt(m.modalMaxWidth()-16, 24, 72))
 		}
 		if m.renameInput != nil {
-			m.renameInput.Input.Width = clampInt(m.modalMaxWidth()-16, 24, 72)
+			m.renameInput.Input.SetWidth(clampInt(m.modalMaxWidth()-16, 24, 72))
 		}
 		return m, nil
 
@@ -717,7 +717,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, tea.Batch(cmds...)
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch m.mode {
 		case modeSave:
 			return m.updateSaveKeys(msg)
@@ -753,8 +753,17 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateMainKeys(msg)
 		}
 
+	case tea.PasteMsg:
+		// Bubble Tea v1 delivered a paste as a key press; it still types
+		// into whichever text field is open.
+		cmd := m.editTextInput(msg)
+		return m, cmd
+
 	case tea.MouseMsg:
-		return m.updateMouse(msg)
+		if event, ok := mouseEventFrom(msg); ok {
+			return m.updateMouse(event)
+		}
+		return m, nil
 	}
 
 	// Forward unhandled messages (e.g. cursor blinks) to the active text input.
@@ -788,7 +797,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) updateMainKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateMainKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "ctrl+c", "q":
 		if m.applying {
@@ -885,7 +894,7 @@ func (m Model) updateMainKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 }
 
-func (m *Model) updateLayoutKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateLayoutKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if len(m.editOutputs) == 0 {
 		return m, nil
 	}
@@ -916,7 +925,7 @@ func (m *Model) updateLayoutKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, m.nudgeSelectedOutput(dx, dy, 24)
 		}
 		switch msg.String() {
-		case " ":
+		case "space":
 			m.toggleSelectedOutput()
 			return m, nil
 		case "enter":
@@ -948,7 +957,7 @@ func (m *Model) updateLayoutKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		} else {
 			m.adjustInspectorField(delta)
 		}
-	case " ", "enter":
+	case "space", "enter":
 		return m, m.activateInspectorField()
 	default:
 		return m, nil
@@ -957,9 +966,9 @@ func (m *Model) updateLayoutKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) updateProfileKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateProfileKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case " ":
+	case "space":
 		return m.toggleProfileAutomatic()
 	case "up", "k":
 		m.selectedProfile = clampIndex(m.selectedProfile-1, len(m.profiles))
@@ -1038,7 +1047,7 @@ func (m Model) toggleProfileAutomatic() (tea.Model, tea.Cmd) {
 	return m, m.setProfileAutomaticCmd(enabled)
 }
 
-func (m Model) updateWorkspaceKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateWorkspaceKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	inItems := m.workspaceEdit.SelectedField >= len(workspaceFields)
 	if inItems {
 		m.workspaceEdit.SelectedOrder = m.workspaceEdit.SelectedField - len(workspaceFields)
@@ -1112,7 +1121,7 @@ func (m Model) updateWorkspaceKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		} else {
 			m.adjustWorkspaceField(1)
 		}
-	case " ":
+	case "space":
 		if inItems {
 			m.adjustWorkspaceItem(1)
 		} else {
@@ -1126,7 +1135,7 @@ func (m Model) updateWorkspaceKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) updateConfirmKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateConfirmKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.pending == nil {
 		m.mode = modeMain
 		return m, nil
@@ -1183,7 +1192,16 @@ func (m Model) updateConfirmKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 }
 
-func (m Model) View() string {
+// View draws the screen in the alternate buffer and reports clicks, wheel
+// turns and drags.
+func (m Model) View() tea.View {
+	view := tea.NewView(m.render())
+	view.AltScreen = true
+	view.MouseMode = tea.MouseModeCellMotion
+	return view
+}
+
+func (m Model) render() string {
 	switch m.mode {
 	case modeSave:
 		return m.renderModalScreen(m.renderSavePrompt())
@@ -2247,7 +2265,7 @@ func (m Model) renderConfirmButtons(width int) string {
 // answerKey normalizes a yes/no keypress. A prompt like "Press y" is answered
 // with Shift held often enough that a case-sensitive match reads as the dialog
 // being broken.
-func answerKey(msg tea.KeyMsg) string {
+func answerKey(msg tea.KeyPressMsg) string {
 	key := msg.String()
 	if len([]rune(key)) == 1 {
 		return strings.ToLower(key)
@@ -2360,11 +2378,11 @@ func padBlock(text string, width int, height int) string {
 	return strings.Join(lines, "\n")
 }
 
-// Lipgloss Width includes padding, but adds borders and margins outside it.
-// Convert the total pane width allocated by the layout into the value Width
-// expects while leaving the pane's internal padding intact.
+// Lip Gloss v2 Width includes padding and borders, but adds margins outside
+// it. Convert the total pane width allocated by the layout into the value
+// Width expects while leaving the pane's internal padding intact.
 func styleRenderWidth(total int, style lipgloss.Style) int {
-	return max(1, total-style.GetHorizontalMargins()-style.GetHorizontalBorderSize())
+	return max(1, total-style.GetHorizontalMargins())
 }
 
 func (m *Model) loadLiveState() {

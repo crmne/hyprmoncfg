@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crmne/hyprmoncfg/internal/apply"
@@ -191,7 +191,7 @@ func TestRenderMainShowsFooterProjectLinks(t *testing.T) {
 		}},
 	}
 
-	view := m.renderMain()
+	view := ansi.Strip(m.renderMain())
 	for _, want := range []string{"Ask", "Donate"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("expected footer to include %q, got:\n%s", want, view)
@@ -215,7 +215,7 @@ func TestNotifyUserRendersToastInMainView(t *testing.T) {
 		t.Fatal("expected notifyUser to return a clear command")
 	}
 
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.View().Content)
 	if !strings.Contains(view, "Post-apply failed") {
 		t.Fatalf("expected toast message in rendered view, got:\n%s", view)
 	}
@@ -410,13 +410,13 @@ func TestAutomaticProfileSelectionStillAllowsProfileBrowsing(t *testing.T) {
 		selectedProfile: 0,
 	}
 
-	updated, cmd := m.updateProfileKeys(tea.KeyMsg{Type: tea.KeyDown})
+	updated, cmd := m.updateProfileKeys(tea.KeyPressMsg{Code: tea.KeyDown})
 	got := updated.(Model)
 	if cmd != nil || got.selectedProfile != 1 {
 		t.Fatalf("automatic selection should allow browsing profile previews, got index %d", got.selectedProfile)
 	}
 
-	updated, cmd = got.updateProfileKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd = got.updateProfileKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	previewing := updated.(Model)
 	if cmd == nil || !previewing.applying {
 		t.Fatalf("explicit use must start a preview, applying=%v cmd=%v", previewing.applying, cmd != nil)
@@ -425,18 +425,18 @@ func TestAutomaticProfileSelectionStillAllowsProfileBrowsing(t *testing.T) {
 
 func TestProfileDeletionRequiresExplicitConfirmation(t *testing.T) {
 	m := Model{styles: newStyles(), tab: tabProfiles, profiles: []profile.Profile{testProfile("Laptop", 1)}}
-	updated, cmd := m.updateProfileKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+	updated, cmd := m.updateProfileKeys(textKey("d"))
 	prompt := updated.(Model)
 	if cmd != nil || prompt.mode != modeDeleteConfirm || prompt.deleteProfileName != "Laptop" {
 		t.Fatal("delete must open confirmation without touching storage")
 	}
-	for _, key := range []tea.KeyMsg{{Type: tea.KeyEnter}, {Type: tea.KeyEsc}, {Type: tea.KeyRunes, Runes: []rune{'n'}}} {
+	for _, key := range []tea.KeyPressMsg{{Code: tea.KeyEnter}, {Code: tea.KeyEscape}, textKey("n")} {
 		updated, cmd = prompt.Update(key)
 		if cmd != nil || updated.(Model).mode != modeMain || updated.(Model).deleteProfileName != "" {
 			t.Fatal("cancel must clear the pending deletion")
 		}
 	}
-	updated, cmd = prompt.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	updated, cmd = prompt.Update(textKey("y"))
 	if cmd == nil || updated.(Model).mode != modeMain {
 		t.Fatal("explicit yes must schedule deletion")
 	}
@@ -468,7 +468,7 @@ func TestProfilesMouseBrowsesWithoutApplyingInEitherSelectionMode(t *testing.T) 
 		t.Fatalf("manual profile click should browse without applying, got index=%d applying=%v cmd=%v", manual.selectedProfile, manual.applying, cmd != nil)
 	}
 
-	updated, cmd = manual.updateProfileKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, cmd = manual.updateProfileKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	applying := updated.(Model)
 	if cmd == nil || !applying.applying {
 		t.Fatalf("manual Enter should begin safe apply, applying=%v cmd=%v", applying.applying, cmd != nil)
@@ -488,7 +488,7 @@ func TestSpaceTogglesProfileSelectionModeThroughDaemon(t *testing.T) {
 		ipc:      ipc.NewClient(clientConn),
 	}
 
-	updated, cmd := m.updateProfileKeys(tea.KeyMsg{Type: tea.KeySpace})
+	updated, cmd := m.updateProfileKeys(tea.KeyPressMsg{Code: tea.KeySpace, Text: " "})
 	got := updated.(Model)
 	if cmd == nil || !got.profileModePending {
 		t.Fatalf("expected automatic-selection toggle to start a daemon request, pending=%v cmd=%v", got.profileModePending, cmd != nil)
@@ -983,7 +983,7 @@ func TestModePickerMouseSelectsVisibleMode(t *testing.T) {
 	}
 	m := base
 
-	x, y := findVisiblePosition(t, m.View(), "2560x1440")
+	x, y := findVisiblePosition(t, m.View().Content, "2560x1440")
 	updated, cmd := m.updateMouse(mousePressAt(x, y))
 	if cmd != nil {
 		if msg := cmd(); msg != nil {
@@ -1391,7 +1391,7 @@ func TestProfileExecEditorOpensWithCurrentValue(t *testing.T) {
 		profiles: []profile.Profile{{Name: "Desk Dock", Exec: "/path/to/script.sh"}},
 	}
 
-	updatedModel, cmd := m.updateProfileKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	updatedModel, cmd := m.updateProfileKeys(textKey("e"))
 	got := updatedModel.(Model)
 
 	if cmd == nil {
@@ -1426,11 +1426,11 @@ func TestProfileExecEditorEnterSavesExecutableCommand(t *testing.T) {
 		profiles: []profile.Profile{savedProfile},
 	}
 
-	updatedModel, _ := m.updateProfileKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	updatedModel, _ := m.updateProfileKeys(textKey("e"))
 	got := updatedModel.(Model)
 	got.execInput.Input.SetValue(execPath)
 
-	nextModel, cmd := got.updateProfileExecInputKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	nextModel, cmd := got.updateProfileExecInputKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	next := nextModel.(*Model)
 	if cmd == nil {
 		t.Fatal("expected exec editor to return an auto-save command")
@@ -1474,11 +1474,11 @@ func TestProfileExecEditorRejectsNonExecutablePath(t *testing.T) {
 		profiles: []profile.Profile{{Name: "Desk Dock"}},
 	}
 
-	updatedModel, _ := m.updateProfileKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	updatedModel, _ := m.updateProfileKeys(textKey("e"))
 	got := updatedModel.(Model)
 	got.execInput.Input.SetValue(execPath)
 
-	nextModel, cmd := got.updateProfileExecInputKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	nextModel, cmd := got.updateProfileExecInputKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	next := nextModel.(*Model)
 	if cmd != nil {
 		t.Fatal("expected invalid exec to skip save command")
@@ -1495,7 +1495,7 @@ func TestProfileExecEditorRejectsNonExecutablePath(t *testing.T) {
 	if next.profiles[0].Exec != "" {
 		t.Fatalf("expected invalid exec not to update profile, got %q", next.profiles[0].Exec)
 	}
-	view := ansi.Strip(next.View())
+	view := ansi.Strip(next.View().Content)
 	if !strings.Contains(view, "not ex") {
 		t.Fatalf("expected validation error in modal, got:\n%s", view)
 	}
@@ -1508,11 +1508,11 @@ func TestProfileExecEditorEscDiscardsChange(t *testing.T) {
 		profiles: []profile.Profile{{Name: "Desk Dock", Exec: "/path/to/script.sh"}},
 	}
 
-	updatedModel, _ := m.updateProfileKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'e'}})
+	updatedModel, _ := m.updateProfileKeys(textKey("e"))
 	got := updatedModel.(Model)
 	got.execInput.Input.SetValue("/other/script.sh")
 
-	nextModel, _ := got.updateProfileExecInputKeys(tea.KeyMsg{Type: tea.KeyEsc})
+	nextModel, _ := got.updateProfileExecInputKeys(tea.KeyPressMsg{Code: tea.KeyEscape})
 	next := nextModel.(*Model)
 
 	if next.profiles[0].Exec != "/path/to/script.sh" {
@@ -1535,7 +1535,7 @@ func TestProfilesTabSavePersistsSelectedProfileExec(t *testing.T) {
 		draftProfileName: "Draft Name",
 	}
 
-	updatedModel, cmd := m.updateMainKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	updatedModel, cmd := m.updateMainKeys(textKey("s"))
 	got := updatedModel.(Model)
 	if cmd == nil {
 		t.Fatal("expected Profiles-tab save to return a command")
@@ -1568,7 +1568,7 @@ func TestSaveDialogMouseSelectsVisibleProfile(t *testing.T) {
 	updatedModel, _ := m.openSaveDialog()
 	got := updatedModel.(*Model)
 
-	x, y := findVisiblePosition(t, got.View(), "Desk Dock")
+	x, y := findVisiblePosition(t, got.View().Content, "Desk Dock")
 	updated, _ := got.updateMouse(mousePressAt(x, y))
 	next := updated.(Model)
 	if next.saveDialog == nil {
@@ -1596,7 +1596,7 @@ func TestSaveDialogAllowsJKInProfileName(t *testing.T) {
 	got.rebuildSaveList(false)
 
 	for _, r := range "desk job" {
-		msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}
+		msg := textKey(string(r))
 		nextModel, _ := got.updateSaveKeys(msg)
 		next := nextModel.(Model)
 		got = &next
@@ -1640,7 +1640,7 @@ func TestSaveDialogTabCyclesExplicitActions(t *testing.T) {
 	updatedModel, _ := m.openSaveDialog()
 	got := updatedModel.(*Model)
 
-	nextModel, _ := got.updateSaveKeys(tea.KeyMsg{Type: tea.KeyTab})
+	nextModel, _ := got.updateSaveKeys(tea.KeyPressMsg{Code: tea.KeyTab})
 	next := nextModel.(Model)
 	if next.saveDialog == nil {
 		t.Fatal("expected save dialog to remain open")
@@ -1649,7 +1649,7 @@ func TestSaveDialogTabCyclesExplicitActions(t *testing.T) {
 		t.Fatalf("expected Tab to cycle Save & Apply to Cancel, got %v", next.saveDialog.Action)
 	}
 
-	backModel, _ := next.updateSaveKeys(tea.KeyMsg{Type: tea.KeyShiftTab})
+	backModel, _ := next.updateSaveKeys(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift})
 	back := backModel.(Model)
 	if back.saveDialog == nil {
 		t.Fatal("expected save dialog to remain open after Shift+Tab")
@@ -1664,7 +1664,7 @@ func TestSaveDialogArrowKeysCycleExplicitActions(t *testing.T) {
 		name    string
 		purpose saveDialogPurpose
 		start   saveAction
-		key     tea.KeyType
+		key     rune
 		want    saveAction
 	}{
 		{
@@ -1706,7 +1706,7 @@ func TestSaveDialogArrowKeysCycleExplicitActions(t *testing.T) {
 				},
 			}
 
-			updatedModel, _ := m.updateSaveKeys(tea.KeyMsg{Type: tc.key})
+			updatedModel, _ := m.updateSaveKeys(tea.KeyPressMsg{Code: tc.key})
 			got := updatedModel.(Model)
 			if got.saveDialog == nil {
 				t.Fatal("expected save dialog to remain open")
@@ -1728,7 +1728,7 @@ func TestDirtyQuitOpensSaveBeforeQuitDialog(t *testing.T) {
 		profiles:         []profile.Profile{{Name: "Laptop Home"}, {Name: "Desk Dock"}},
 	}
 
-	updatedModel, _ := m.updateMainKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	updatedModel, _ := m.updateMainKeys(textKey("q"))
 	got := updatedModel.(*Model)
 	if got.mode != modeSave || got.saveDialog == nil {
 		t.Fatalf("expected dirty quit to open save dialog, mode=%v dialog=%+v", got.mode, got.saveDialog)
@@ -1743,7 +1743,7 @@ func TestDirtyQuitOpensSaveBeforeQuitDialog(t *testing.T) {
 		t.Fatalf("expected quit dialog to reuse save suggestion, got %q", got.saveDialog.Input.Value())
 	}
 
-	view := got.View()
+	view := got.View().Content
 	for _, want := range []string{"Save Before Quitting", "Save, Apply & Quit", "Quit Without Saving", "Cancel"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("expected quit dialog to include %q, got:\n%s", want, view)
@@ -1761,7 +1761,7 @@ func TestQuitSaveDialogDiscardQuitsWithoutSaving(t *testing.T) {
 		},
 	}
 
-	_, cmd := m.updateSaveKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	_, cmd := m.updateSaveKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	assertQuitCmd(t, cmd)
 }
 
@@ -1808,7 +1808,7 @@ func TestQuitAfterApplyQuitsOnlyAfterConfirmation(t *testing.T) {
 		t.Fatalf("expected confirm dialog to explain keep-and-quit, got:\n%s", view)
 	}
 
-	updatedModel, cmd := m.updateConfirmKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	updatedModel, cmd := m.updateConfirmKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := updatedModel.(Model)
 	if got.quitAfterApply {
 		t.Fatal("expected quit-after-apply flag to clear after confirmation")
@@ -1829,7 +1829,7 @@ func TestQuitDuringApplyConfirmationRevertsBeforeQuitting(t *testing.T) {
 		},
 	}
 
-	updated, cmd := m.updateConfirmKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	updated, cmd := m.updateConfirmKeys(textKey("q"))
 	got := updated.(Model)
 	if cmd == nil || !got.quitAfterRevert || got.pending == nil {
 		t.Fatalf("expected quit to request revert first, pending=%+v quitAfterRevert=%v", got.pending, got.quitAfterRevert)
@@ -1842,7 +1842,7 @@ func TestQuitDuringApplyConfirmationRevertsBeforeQuitting(t *testing.T) {
 func TestQuitWhileApplyIsRunningWaitsForResult(t *testing.T) {
 	m := Model{styles: newStyles(), mode: modeMain, applying: true}
 
-	updated, cmd := m.updateMainKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	updated, cmd := m.updateMainKeys(textKey("q"))
 	got := updated.(Model)
 	if cmd != nil {
 		t.Fatal("expected quit to wait instead of exiting during apply")
@@ -2132,7 +2132,7 @@ func TestSaveModalFitsNarrowTerminalWidth(t *testing.T) {
 	updatedModel, _ := m.openSaveDialog()
 	got := updatedModel.(*Model)
 
-	if width := maxRenderedLineWidth(got.View()); width > got.width {
+	if width := maxRenderedLineWidth(got.View().Content); width > got.width {
 		t.Fatalf("expected save modal to fit width %d, got max line width %d", got.width, width)
 	}
 }
@@ -2558,7 +2558,7 @@ func TestAdjustWorkspaceFieldRestoresSequentialPreviewAfterInterleave(t *testing
 		t.Fatalf("expected sequential to restore default group size %d, got %d", defaultWorkspaceGroupSize, m.workspaceEdit.GroupSize)
 	}
 
-	view := m.renderWorkspaceView(16)
+	view := ansi.Strip(m.renderWorkspaceView(16))
 	for _, want := range []string{"DP-1      1, 2, 3", "HDMI-A-1  4, 5, 6"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("expected sequential preview to include %q after strategy switch, got:\n%s", want, view)
@@ -2693,7 +2693,7 @@ func TestOpeningWorkspaceTabRepairsAnEmptyManualDraft(t *testing.T) {
 		},
 	}
 
-	updated, _ := m.updateMainKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'2'}})
+	updated, _ := m.updateMainKeys(textKey("2"))
 	got := updated.(Model)
 
 	if got.tab != tabWorkspaces || len(got.workspaceEdit.Rules) != 4 {
@@ -2797,7 +2797,7 @@ func TestWorkspaceCountsHaveNoLegacyCeilingAndAcceptExactInput(t *testing.T) {
 	}
 
 	m.workspaceEdit.SelectedField = 1
-	updated, _ := m.updateWorkspaceKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ := m.updateWorkspaceKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := updated.(Model)
 	if got.mode != modeNumericInput || got.input == nil || got.input.Kind != numericInputWorkspaceCount {
 		t.Fatalf("Enter should open exact workspace count input, got mode=%v input=%+v", got.mode, got.input)
@@ -2813,7 +2813,7 @@ func TestWorkspaceCountsHaveNoLegacyCeilingAndAcceptExactInput(t *testing.T) {
 
 	got.dirty = false
 	got.workspaceEdit.SelectedField = 2
-	updated, _ = got.updateWorkspaceKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ = got.updateWorkspaceKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got = updated.(Model)
 	if got.mode != modeNumericInput || got.input == nil || got.input.Kind != numericInputWorkspaceGroupSize {
 		t.Fatalf("Enter should open exact group size input, got mode=%v input=%+v", got.mode, got.input)
@@ -2850,7 +2850,7 @@ func TestLongManualWorkspaceListHasPageAndBoundaryNavigation(t *testing.T) {
 	}
 
 	pageStep := m.workspacePageStep()
-	updated, _ := m.updateWorkspaceKeys(tea.KeyMsg{Type: tea.KeyPgDown})
+	updated, _ := m.updateWorkspaceKeys(tea.KeyPressMsg{Code: tea.KeyPgDown})
 	got := updated.(Model)
 	if got.workspaceEdit.SelectedField != len(workspaceFields)+pageStep {
 		t.Fatalf("Page Down selected %d, want %d", got.workspaceEdit.SelectedField, len(workspaceFields)+pageStep)
@@ -2859,7 +2859,7 @@ func TestLongManualWorkspaceListHasPageAndBoundaryNavigation(t *testing.T) {
 		t.Fatal("navigation should not dirty the workspace draft")
 	}
 
-	updated, _ = got.updateWorkspaceKeys(tea.KeyMsg{Type: tea.KeyEnd})
+	updated, _ = got.updateWorkspaceKeys(tea.KeyPressMsg{Code: tea.KeyEnd})
 	got = updated.(Model)
 	if got.workspaceEdit.SelectedField != len(workspaceFields)+len(rules)-1 || got.workspaceEdit.SelectedOrder != len(rules)-1 {
 		t.Fatalf("End should select the final workspace, got field=%d order=%d", got.workspaceEdit.SelectedField, got.workspaceEdit.SelectedOrder)
@@ -2872,7 +2872,7 @@ func TestLongManualWorkspaceListHasPageAndBoundaryNavigation(t *testing.T) {
 		t.Fatalf("visible workspace window rendered %d lines, want at most 10", lines)
 	}
 
-	updated, _ = got.updateWorkspaceKeys(tea.KeyMsg{Type: tea.KeyHome})
+	updated, _ = got.updateWorkspaceKeys(tea.KeyPressMsg{Code: tea.KeyHome})
 	got = updated.(Model)
 	if got.workspaceEdit.SelectedField != 0 {
 		t.Fatalf("Home should select the first setting, got %d", got.workspaceEdit.SelectedField)
@@ -2905,9 +2905,9 @@ func TestWorkspaceMouseWheelScrollsWithoutEditingAssignments(t *testing.T) {
 		},
 	}
 	inner := m.workspaceSettingsRect().inner(m.styles.activePane)
-	wheel := tea.MouseMsg{
-		Action: tea.MouseActionPress,
-		Button: tea.MouseButtonWheelDown,
+	wheel := mouseEvent{
+		Action: mousePress,
+		Button: tea.MouseWheelDown,
 		X:      inner.x,
 		Y:      inner.y,
 	}
@@ -2969,10 +2969,10 @@ func findVisiblePosition(t *testing.T, view string, text string) (int, int) {
 	return 0, 0
 }
 
-func mousePressAt(x, y int) tea.MouseMsg {
-	return tea.MouseMsg{
-		Action: tea.MouseActionPress,
-		Button: tea.MouseButtonLeft,
+func mousePressAt(x, y int) mouseEvent {
+	return mouseEvent{
+		Action: mousePress,
+		Button: tea.MouseLeft,
 		X:      x,
 		Y:      y,
 	}
@@ -3126,13 +3126,13 @@ func TestInspectorVimNavigation(t *testing.T) {
 	}
 
 	// j moves down
-	m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
+	m.updateLayoutKeys(textKey("j"))
 	if m.inspectorField != 5 {
 		t.Errorf("j: inspectorField = %d, want 5", m.inspectorField)
 	}
 
 	// k moves up
-	m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'k'}})
+	m.updateLayoutKeys(textKey("k"))
 	if m.inspectorField != 2 {
 		t.Errorf("k: inspectorField = %d, want 2", m.inspectorField)
 	}
@@ -3191,7 +3191,7 @@ func TestAltArrowSnapsSelectedOutputFromCanvas(t *testing.T) {
 		},
 	}
 
-	_, cmd := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRight, Alt: true})
+	_, cmd := m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModAlt})
 	if cmd == nil {
 		t.Fatal("expected snap hint command")
 	}
@@ -3325,7 +3325,7 @@ func TestInspectorTabsSwitchByKeyboardAndMouse(t *testing.T) {
 	}
 
 	// Tab walks the panes in the order they appear, so from Display it opens Color.
-	m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyTab})
+	m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyTab})
 	if m.inspectorTab != inspectorTabColor || m.inspectorField != inspectorFieldsForTab(inspectorTabColor)[0] {
 		t.Fatalf("expected Tab to open Color and select its first field, got tab=%d field=%d", m.inspectorTab, m.inspectorField)
 	}
@@ -3387,7 +3387,7 @@ func TestHardwareSitsUnderTheStageBesideTheControls(t *testing.T) {
 	if g.inspector.y != g.stage.y || g.inspector.h != g.stage.h+g.hardware.h {
 		t.Fatalf("controls %+v should span the full body beside the stage", g.inspector)
 	}
-	view := ansi.Strip(m.View())
+	view := ansi.Strip(m.View().Content)
 	requireContains(t, view, "Hardware", "Connector", "Serial", "Max resolution", "Panel size", "Type", "Model")
 	x, y := findVisiblePosition(t, view, "Hardware")
 	if x > g.stage.x+g.stage.w || y < g.stage.y+g.stage.h-1 {

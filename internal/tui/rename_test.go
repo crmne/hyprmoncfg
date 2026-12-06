@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crmne/hyprmoncfg/internal/ipc"
@@ -25,7 +25,7 @@ func renameModel(t *testing.T, names ...string) Model {
 	return m
 }
 
-func press(t *testing.T, m Model, msg tea.KeyMsg) (Model, tea.Cmd) {
+func press(t *testing.T, m Model, msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	t.Helper()
 	updated, cmd := m.Update(msg)
 	next, ok := updated.(Model)
@@ -46,11 +46,11 @@ func TestProfilesTabRenamesWithRAndKeepsTheSelection(t *testing.T) {
 	m.selectedProfile = 1
 	m.draftProfileName, m.activeProfileName = "Dock", "Dock"
 
-	m, _ = press(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
+	m, _ = press(t, m, textKey("r"))
 	if m.mode != modeProfileRenameInput || m.renameInput.Input.Value() != "Dock" || m.resetRequested {
 		t.Fatalf("r did not open rename: mode %v", m.mode)
 	}
-	m, cmd := press(t, retype(t, m, "  Aardvark "), tea.KeyMsg{Type: tea.KeyEnter})
+	m, cmd := press(t, retype(t, m, "  Aardvark "), tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.mode != modeMain || cmd == nil {
 		t.Fatalf("enter did not rename: mode %v", m.mode)
 	}
@@ -73,10 +73,10 @@ func TestProfilesTabRenamesWithRAndKeepsTheSelection(t *testing.T) {
 func TestRenameDialogValidatesBeforeTouchingAnything(t *testing.T) {
 	m := renameModel(t, "Work Desk", "Dock")
 	m.selectedProfile = 1
-	m, _ = press(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
+	m, _ = press(t, m, textKey("r"))
 
 	for _, name := range []string{"   ", "work-desk"} {
-		next, cmd := press(t, retype(t, m, name), tea.KeyMsg{Type: tea.KeyEnter})
+		next, cmd := press(t, retype(t, m, name), tea.KeyPressMsg{Code: tea.KeyEnter})
 		if cmd != nil || next.mode != modeProfileRenameInput || next.renameInput.Err == nil {
 			t.Fatalf("%q accepted", name)
 		}
@@ -84,12 +84,12 @@ func TestRenameDialogValidatesBeforeTouchingAnything(t *testing.T) {
 	}
 	requireContains(t, ansi.Strip(m.renderProfileRename()), "already exists")
 
-	unchanged, cmd := press(t, retype(t, m, "Dock"), tea.KeyMsg{Type: tea.KeyEnter})
+	unchanged, cmd := press(t, retype(t, m, "Dock"), tea.KeyPressMsg{Code: tea.KeyEnter})
 	if cmd != nil || unchanged.mode != modeMain {
 		t.Fatal("the same name must just close the dialog")
 	}
 	m.renameInput.Err = nil
-	cancelled, cmd := press(t, retype(t, m, "Other"), tea.KeyMsg{Type: tea.KeyEsc})
+	cancelled, cmd := press(t, retype(t, m, "Other"), tea.KeyPressMsg{Code: tea.KeyEscape})
 	if cmd != nil || cancelled.mode != modeMain || cancelled.renameInput != nil {
 		t.Fatal("esc must cancel")
 	}
@@ -102,7 +102,7 @@ func TestOlderDaemonHidesRenameAndKeepsR(t *testing.T) {
 	if m.renameAvailable() {
 		t.Fatal("rename offered on a daemon without the capability")
 	}
-	m, _ = press(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
+	m, _ = press(t, m, textKey("r"))
 	if m.mode == modeProfileRenameInput || !m.resetRequested {
 		t.Fatalf("r should still reset: mode %v", m.mode)
 	}
@@ -118,8 +118,8 @@ func TestOlderDaemonHidesRenameAndKeepsR(t *testing.T) {
 func TestRenameButtonOpensTheDialog(t *testing.T) {
 	m := renameModel(t, "Dock")
 	m.width, m.height = 100, 30
-	x, y := findVisiblePosition(t, m.View(), "[Rename]")
-	updated, _ := m.updateProfilesMouse(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	x, y := findVisiblePosition(t, m.View().Content, "[Rename]")
+	updated, _ := m.updateProfilesMouse(mousePressAt(x, y))
 	if updated.(Model).mode != modeProfileRenameInput {
 		t.Fatal("button did not open rename")
 	}
