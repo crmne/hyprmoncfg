@@ -234,9 +234,15 @@ on_omarchy() {
 }
 
 install_pacman() {
-  # An AUR build already here conflicts with the repository's package;
-  # replacing it is the person's call, so say how and stop.
+  # An AUR build already here (hyprmoncfg-bin, hyprmoncfg-git, or the
+  # source package built locally) is replaced by the repository's package,
+  # which then updates with the system. Profiles live in the home directory
+  # and stay as they are.
   aur=$(pacman -Qq hyprmoncfg-bin hyprmoncfg-git 2>/dev/null | head -n 1 || true)
+  if [ -z "$aur" ] && pacman -Qq "$PACKAGE" >/dev/null 2>&1 &&
+    ! pacman -Qi "$PACKAGE" 2>/dev/null | grep -q '^Validated By.*Signature'; then
+    aur=$PACKAGE
+  fi
   get_key "$PKGS_URL/$ARCH_PREFIX/$REPO_NAME.asc"
   quiet $SUDO pacman-key --init
   quiet $SUDO pacman-key --add "$WORK/key"
@@ -263,15 +269,11 @@ install_pacman() {
     sync="pacman -Syu --needed"
   fi
   if [ -n "$aur" ]; then
-    say ""
-    say "hyprmoncfg is already installed from the AUR, as $aur. To switch to the repository's package, which updates with the system:"
-    say ""
-    say "  sudo $sync $REPO_NAME/$PACKAGE"
-    say ""
-    say "pacman asks before it removes $aur. Your profiles stay as they are."
-    install_panel
-    [ -z "$PANEL_TODO" ] || say "To add the panel: omarchy plugin add $PANEL_URL --enable"
-    exit 0
+    # Not --needed: a local build of the same version is still replaced.
+    # --ask 4 answers yes to removing the conflicting AUR package.
+    quiet $SUDO ${sync% --needed} --noconfirm --ask 4 "$REPO_NAME/$PACKAGE"
+    [ -n "$DRY_RUN" ] || ok "Replaced the AUR's $aur with $REPO_NAME's $PACKAGE; your profiles stay as they are"
+    return 0
   fi
   quiet $SUDO $sync --noconfirm $PACKAGE
 }
