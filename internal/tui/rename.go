@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/crmne/hyprmoncfg/internal/profile"
 )
@@ -33,10 +33,8 @@ func (m *Model) openProfileRename() tea.Cmd {
 	input := textinput.New()
 	input.Prompt = ""
 	input.CharLimit = 64
-	input.Width = clampInt(m.modalMaxWidth()-16, 24, 72)
-	input.TextStyle = m.styles.value
-	input.PlaceholderStyle = m.styles.subtle
-	input.Cursor.Style = lipgloss.NewStyle()
+	input.SetWidth(clampInt(m.modalMaxWidth()-16, 24, 72))
+	input.SetStyles(m.styles.textInput())
 	input.SetValue(name)
 	cmd := input.Focus()
 	m.renameInput = &profileRenameState{Name: name, Input: input}
@@ -62,7 +60,7 @@ func (m Model) renderProfileRename() string {
 	return m.renderModalFrame(fmt.Sprintf("Rename %s", m.renameInput.Name), body)
 }
 
-func (m Model) updateProfileRenameKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateProfileRenameKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.renameInput == nil {
 		m.mode = modeMain
 		return m, nil
@@ -76,9 +74,7 @@ func (m Model) updateProfileRenameKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		cmd := m.commitProfileRename()
 		return m, cmd
 	}
-	var cmd tea.Cmd
-	m.renameInput.Input, cmd = m.renameInput.Input.Update(msg)
-	m.renameInput.Err = nil
+	cmd := m.editTextInput(msg)
 	return m, cmd
 }
 

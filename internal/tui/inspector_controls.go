@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/crmne/hyprmoncfg/internal/scaling"
 )
@@ -384,7 +384,7 @@ func (m Model) inlineEntryActive(field int) bool {
 // its unit and any validation message beside it.
 func (m Model) renderInlineEntry(width int) string {
 	input := m.input.Input
-	input.Width = clampInt(width-24, 6, 12)
+	input.SetWidth(clampInt(width-24, 6, 12))
 	box := m.styles.focused.Render(input.View())
 	note := m.styles.subtle.Render("px")
 	if m.input.Kind == numericInputFloat || m.input.Kind == numericInputInt {

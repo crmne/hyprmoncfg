@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/crmne/hyprmoncfg/internal/hypr"
 	"github.com/crmne/hyprmoncfg/internal/profile"
@@ -24,7 +24,7 @@ func TestIssue60PageAndFooterSizeMatrix(t *testing.T) {
 				m := paneTestModel(t, tab, monitors, profiles)
 				m.width, m.height = size[0], size[1]
 				m.selectedProfile = len(profiles) - 1
-				view := m.View()
+				view := m.View().Content
 				if w := maxRenderedLineWidth(view); w > m.width {
 					t.Errorf("width %d exceeds %d", w, m.width)
 				}

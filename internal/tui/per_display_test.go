@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/crmne/hyprmoncfg/internal/profile"
 )
 
@@ -33,7 +33,7 @@ func TestPerDisplayCountIsAdjustableFromOneToTenAndKeepsTheOrder(t *testing.T) {
 		t.Fatalf("stepped below one: %q", got)
 	}
 
-	updated, _ := m.updateWorkspaceKeys(tea.KeyMsg{Type: tea.KeyEnter})
+	updated, _ := m.updateWorkspaceKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 	typed := updated.(Model)
 	if typed.mode != modeNumericInput {
 		t.Fatal("Enter types the count")

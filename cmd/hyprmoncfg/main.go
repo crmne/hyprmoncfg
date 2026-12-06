@@ -15,7 +15,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 
 	"github.com/crmne/hyprmoncfg/internal/apply"
@@ -767,7 +767,7 @@ func runTUI(configDir string, monitorsConf string, hyprConfig string) error {
 	if session.ipc != nil {
 		model = tui.NewModelWithIPC(client, store, monitorsConf, hyprConfig, session.ipc)
 	}
-	p := tea.NewProgram(model, tea.WithAltScreen(), tea.WithMouseCellMotion())
+	p := tea.NewProgram(model)
 	_, runErr := p.Run()
 
 	revertCtx, revertCancel := context.WithTimeout(context.Background(), 25*time.Second)

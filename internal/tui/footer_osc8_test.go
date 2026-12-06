@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/crmne/hyprmoncfg/internal/buildinfo"
 )
 
@@ -76,7 +78,7 @@ func TestRenderMainPreservesOSC8Links(t *testing.T) {
 	}
 
 	for _, want := range []string{"v1.0.1", "Ask", "Donate"} {
-		if !strings.Contains(view, want) {
+		if !strings.Contains(ansi.Strip(view), want) {
 			t.Errorf("visible text %q lost after renderMain", want)
 		}
 	}

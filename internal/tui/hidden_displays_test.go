@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/crmne/hyprmoncfg/internal/hypr"
 	"github.com/crmne/hyprmoncfg/internal/profile"
@@ -19,7 +19,7 @@ func TestOffDisplayRowsSelectAndEnableDraftOnly(t *testing.T) {
 			desk.Disabled = allOff
 			m := paneTestModel(t, tabLayout, []hypr.Monitor{desk, off}, nil)
 			m.width, m.height = size[0], size[1]
-			x, y := findVisiblePosition(t, m.View(), "DP-2  Off")
+			x, y := findVisiblePosition(t, m.View().Content, "DP-2  Off")
 			next, cmd := m.updateMouse(mousePressAt(x, y))
 			selected := next.(*Model)
 			if cmd != nil || selected.editOutputs[selected.selectedOutput].Name != "DP-2" || selected.editOutputs[selected.selectedOutput].Enabled || selected.drag != nil {
@@ -33,7 +33,7 @@ func TestOffDisplayRowsSelectAndEnableDraftOnly(t *testing.T) {
 				}
 			}
 			// Find this output's action on its row, not another disabled display.
-			viewLines := strings.Split(ansi.Strip(selected.View()), "\n")
+			viewLines := strings.Split(ansi.Strip(selected.View().Content), "\n")
 			x = strings.Index(viewLines[y], "[Enable]")
 			next, cmd = selected.updateMouse(mousePressAt(x, y))
 			enabled := next.(*Model)
@@ -63,15 +63,15 @@ func TestProfileActionButtonsAndCommandAreDiscoverable(t *testing.T) {
 	for _, size := range [][2]int{{80, 24}, {113, 33}} {
 		m := paneTestModel(t, tabProfiles, []hypr.Monitor{paneTestDesk}, []profile.Profile{p})
 		m.width, m.height = size[0], size[1]
-		requireContains(t, ansi.Strip(m.View()), "[Preview]", "[Edit]", "[Delete]", "Status", "[Edit command]")
-		_, autoY := findVisiblePosition(t, m.View(), "Automatic profile selection")
-		_, listY := findVisiblePosition(t, m.View(), "Saved Profiles")
+		requireContains(t, ansi.Strip(m.View().Content), "[Preview]", "[Edit]", "[Delete]", "Status", "[Edit command]")
+		_, autoY := findVisiblePosition(t, m.View().Content, "Automatic profile selection")
+		_, listY := findVisiblePosition(t, m.View().Content, "Saved Profiles")
 		rowY := m.profilesListRect().inner(m.styles.activePane).y + profileListHeaderRows
-		_, actionY := findVisiblePosition(t, m.View(), "[Preview]")
+		_, actionY := findVisiblePosition(t, m.View().Content, "[Preview]")
 		if listY != autoY+profileAutomaticPaneHeight || actionY <= rowY {
 			t.Fatal("separate automatic pane and actions below rows required")
 		}
-		if lines := strings.Count(ansi.Strip(m.View()), "\n") + 1; lines > m.height {
+		if lines := strings.Count(ansi.Strip(m.View().Content), "\n") + 1; lines > m.height {
 			t.Fatal("profile view overflow", lines, m.height)
 		}
 		listRect := m.profilesListRect()
@@ -81,8 +81,8 @@ func TestProfileActionButtonsAndCommandAreDiscoverable(t *testing.T) {
 		if m.terminalWidth() >= 96 {
 			// The preview column starts beside automatic selection with its
 			// stage, as in the panel, and the details follow below it.
-			_, stageY := findVisiblePosition(t, m.View(), "Monitor Layout")
-			_, detailY := findVisiblePosition(t, m.View(), "Profile Details")
+			_, stageY := findVisiblePosition(t, m.View().Content, "Monitor Layout")
+			_, detailY := findVisiblePosition(t, m.View().Content, "Profile Details")
 			if stageY != autoY || detailY <= stageY {
 				t.Fatal("stage must start beside automatic selection with details below")
 			}
@@ -93,13 +93,13 @@ func TestProfileActionButtonsAndCommandAreDiscoverable(t *testing.T) {
 		if !listRect.contains(listRect.x, rowY) {
 			t.Fatal("list pointer geometry missed visible row")
 		}
-		x, y := findVisiblePosition(t, m.View(), "[Delete]")
+		x, y := findVisiblePosition(t, m.View().Content, "[Delete]")
 		next, cmd := m.updateMouse(mousePressAt(x, y))
 		confirm := next.(Model)
 		if cmd != nil || confirm.mode != modeDeleteConfirm {
 			t.Fatal("delete must ask first")
 		}
-		closed, _ := confirm.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		closed, _ := confirm.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 		if len(closed.(Model).profiles) != 1 {
 			t.Fatal("cancel removed profile")
 		}

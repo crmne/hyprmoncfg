@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/list"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/list"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crmne/hyprmoncfg/internal/apply"
@@ -452,10 +452,8 @@ func (m *Model) openNumericInput(kind numericInputKind, outputIndex int, title s
 		// smaller UI policy limit.
 		input.CharLimit = len(strconv.Itoa(int(^uint(0) >> 1)))
 	}
-	input.Width = m.numericInputWidthFor(kind)
-	input.TextStyle = m.styles.value
-	input.PlaceholderStyle = m.styles.subtle
-	input.Cursor.Style = lipgloss.NewStyle()
+	input.SetWidth(m.numericInputWidthFor(kind))
+	input.SetStyles(m.styles.textInput())
 	if kind == numericInputScale {
 		input.Placeholder = "1.00"
 	}
@@ -571,10 +569,8 @@ func (m *Model) openProfileExecInput() tea.Cmd {
 	input := textinput.New()
 	input.Prompt = ""
 	input.CharLimit = 512
-	input.Width = clampInt(m.modalMaxWidth()-16, 24, 72)
-	input.TextStyle = m.styles.value
-	input.PlaceholderStyle = m.styles.subtle
-	input.Cursor.Style = lipgloss.NewStyle()
+	input.SetWidth(clampInt(m.modalMaxWidth()-16, 24, 72))
+	input.SetStyles(m.styles.textInput())
 	input.Placeholder = "/path/to/script.sh"
 	input.SetValue(selected.Exec)
 	cmd := input.Focus()
@@ -618,10 +614,8 @@ func (m *Model) openSaveDialogFor(purpose saveDialogPurpose) (tea.Model, tea.Cmd
 	input := textinput.New()
 	input.Prompt = ""
 	input.CharLimit = 64
-	input.Width = m.saveDialogInputWidth()
-	input.TextStyle = m.styles.value
-	input.PlaceholderStyle = m.styles.subtle
-	input.Cursor.Style = lipgloss.NewStyle()
+	input.SetWidth(m.saveDialogInputWidth())
+	input.SetStyles(m.styles.textInput())
 	name := m.saveDialogSuggestedName()
 	input.SetValue(name)
 	cmd := input.Focus()
@@ -811,7 +805,7 @@ func (m *Model) syncSaveNameFromSelection() {
 	}
 }
 
-func (m Model) updateSaveKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateSaveKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.saveDialog == nil {
 		m.mode = modeMain
 		return m, nil
@@ -864,18 +858,12 @@ func (m Model) updateSaveKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.syncSaveNameFromSelection()
 		return m, cmd
 	default:
-		var cmd tea.Cmd
-		before := m.saveDialog.Input.Value()
-		m.saveDialog.Input, cmd = m.saveDialog.Input.Update(msg)
-		if m.saveDialog.Input.Value() != before {
-			m.saveDialog.Filter = m.saveDialog.Input.Value()
-			m.rebuildSaveList(true)
-		}
+		cmd := m.editTextInput(msg)
 		return m, cmd
 	}
 }
 
-func (m Model) updateSaveConfirmKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateSaveConfirmKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "ctrl+c":
 		return m, tea.Quit
@@ -894,7 +882,7 @@ func (m Model) updateSaveConfirmKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 }
 
-func (m *Model) updateProfileExecInputKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateProfileExecInputKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.execInput == nil {
 		m.mode = modeMain
 		return m, nil
@@ -909,9 +897,7 @@ func (m *Model) updateProfileExecInputKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) 
 		return m, m.commitProfileExecInput()
 	}
 
-	var cmd tea.Cmd
-	m.execInput.Input, cmd = m.execInput.Input.Update(msg)
-	return m, cmd
+	return m, m.editTextInput(msg)
 }
 
 func (m *Model) commitProfileExecInput() tea.Cmd {
@@ -946,7 +932,7 @@ func (m *Model) commitProfileExecInput() tea.Cmd {
 	return m.saveProfileCmd(*selected)
 }
 
-func (m *Model) updateModePickerKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateModePickerKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.picker == nil {
 		m.mode = modeMain
 		return m, nil
@@ -1127,7 +1113,7 @@ func parseScaleInput(raw string) (float64, error) {
 	return scaling.Round(scale), nil
 }
 
-func (m *Model) updateNumericInputKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateNumericInputKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.input == nil {
 		m.mode = modeMain
 		return m, nil
@@ -1142,13 +1128,35 @@ func (m *Model) updateNumericInputKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.commitNumericInput()
 	}
 
+	return m, m.editTextInput(msg)
+}
+
+// editTextInput passes typing or a paste to the open dialog's text field.
+// Changing the save name filters the profile list; changing a value clears
+// its validation message.
+func (m *Model) editTextInput(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
-	before := m.input.Input.Value()
-	m.input.Input, cmd = m.input.Input.Update(msg)
-	if m.input.Input.Value() != before {
-		m.input.Input.Err = nil
+	switch {
+	case m.mode == modeSave && m.saveDialog != nil:
+		before := m.saveDialog.Input.Value()
+		m.saveDialog.Input, cmd = m.saveDialog.Input.Update(msg)
+		if m.saveDialog.Input.Value() != before {
+			m.saveDialog.Filter = m.saveDialog.Input.Value()
+			m.rebuildSaveList(true)
+		}
+	case m.mode == modeNumericInput && m.input != nil:
+		before := m.input.Input.Value()
+		m.input.Input, cmd = m.input.Input.Update(msg)
+		if m.input.Input.Value() != before {
+			m.input.Input.Err = nil
+		}
+	case m.mode == modeProfileExecInput && m.execInput != nil:
+		m.execInput.Input, cmd = m.execInput.Input.Update(msg)
+	case m.mode == modeProfileRenameInput && m.renameInput != nil:
+		m.renameInput.Input, cmd = m.renameInput.Input.Update(msg)
+		m.renameInput.Err = nil
 	}
-	return m, cmd
+	return cmd
 }
 
 func (m *Model) commitNumericInput() tea.Cmd {
@@ -1270,7 +1278,7 @@ func (m *Model) commitWorkspaceNumericInput() tea.Cmd {
 	return nil
 }
 
-func (m *Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateMouse(msg mouseEvent) (tea.Model, tea.Cmd) {
 	switch m.mode {
 	case modeSave:
 		return m.updateSaveMouse(msg)
@@ -1279,12 +1287,12 @@ func (m *Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	case modeConfirm:
 		return m.updateConfirmMouse(msg)
 	case modeDeleteConfirm:
-		if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft {
+		if msg.Action == mousePress && msg.Button == tea.MouseLeft {
 			switch {
 			case m.visibleActionAt(msg.X, msg.Y, deleteConfirmLabel):
-				return m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+				return m.Update(textKey("y"))
 			case m.visibleActionAt(msg.X, msg.Y, deleteCancelLabel):
-				return m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+				return m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 			}
 		}
 		return m, nil
@@ -1292,7 +1300,7 @@ func (m *Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	if msg.Action == tea.MouseActionRelease {
+	if msg.Action == mouseRelease {
 		if m.drag != nil {
 			return m, m.dragRelease(msg.X, msg.Y)
 		}
@@ -1300,12 +1308,12 @@ func (m *Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	}
 	// Motion during a drag touches nothing but the dragged position: no hit
 	// testing, layout, or validation per event.
-	if msg.Action == tea.MouseActionMotion && m.drag != nil {
+	if msg.Action == mouseMotion && m.drag != nil {
 		m.dragMotion(msg.X, msg.Y)
 		return m, nil
 	}
 
-	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && msg.Y == m.appContentY() {
+	if msg.Action == mousePress && msg.Button == tea.MouseLeft && msg.Y == m.appContentY() {
 		plainTabs := ansi.Strip(m.renderTabs())
 		localX := msg.X - m.appContentX()
 		if start, ok := visibleTextColumn(plainTabs, "Daemon not running"); ok {
@@ -1315,16 +1323,16 @@ func (m *Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && m.restartHintAt(msg.X, msg.Y) {
+	if msg.Action == mousePress && msg.Button == tea.MouseLeft && m.restartHintAt(msg.X, msg.Y) {
 		return m, m.restartDaemonCmd()
 	}
 
-	if tab, ok := m.tabAt(msg.X, msg.Y); ok && msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft {
+	if tab, ok := m.tabAt(msg.X, msg.Y); ok && msg.Action == mousePress && msg.Button == tea.MouseLeft {
 		m.tab = tab
 		return m, nil
 	}
 
-	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft {
+	if msg.Action == mousePress && msg.Button == tea.MouseLeft {
 		if link, ok := m.footerLinkAt(msg.X, msg.Y); ok {
 			return m, m.openURLCmd(link.label, link.url)
 		}
@@ -1342,11 +1350,11 @@ func (m *Model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	}
 }
 
-func (m Model) updateSaveMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateSaveMouse(msg mouseEvent) (tea.Model, tea.Cmd) {
 	if m.saveDialog == nil {
 		return m, nil
 	}
-	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft {
+	if msg.Action != mousePress || msg.Button != tea.MouseLeft {
 		return m, nil
 	}
 
@@ -1365,12 +1373,12 @@ func visibleTextColumn(line, label string) (int, bool) {
 	return lipgloss.Width(line[:index]), true
 }
 
-func (m *Model) updateModePickerMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateModePickerMouse(msg mouseEvent) (tea.Model, tea.Cmd) {
 	if m.picker == nil {
 		return m, nil
 	}
 
-	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft {
+	if msg.Action != mousePress || msg.Button != tea.MouseLeft {
 		return m, nil
 	}
 
@@ -1382,12 +1390,12 @@ func (m *Model) updateModePickerMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *Model) updateLayoutMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+func (m *Model) updateLayoutMouse(msg mouseEvent) (tea.Model, tea.Cmd) {
 	canvasRect, _ := m.layoutCanvasRect()
 	inspectorRect, compact := m.layoutInspectorRect()
 	layout := m.canvasLayout(canvasRect.w-m.styles.inactivePane.GetHorizontalFrameSize(), m.canvasMouseHeight())
 
-	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && m.paneTitleContains(msg.X, msg.Y, canvasRect, "Monitor Layout") {
+	if msg.Action == mousePress && msg.Button == tea.MouseLeft && m.paneTitleContains(msg.X, msg.Y, canvasRect, "Monitor Layout") {
 		m.layoutFocus = layoutFocusCanvas
 		return m, nil
 	}
@@ -1397,7 +1405,7 @@ func (m *Model) updateLayoutMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		localX, localY := m.canvasLocalPoint(msg.X, msg.Y, canvasRect)
 		rows := m.hiddenDisplayRows(layout.width-2, layout.height)
 		if localY >= 0 && localY < len(rows) {
-			if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft {
+			if msg.Action == mousePress && msg.Button == tea.MouseLeft {
 				row := rows[localY]
 				m.selectedOutput = row.index
 				m.drag = nil
@@ -1412,7 +1420,7 @@ func (m *Model) updateLayoutMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 		if rect, ok := layout.rectAt(localX, localY); ok {
 			m.selectedOutput = rect.index
-			if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft {
+			if msg.Action == mousePress && msg.Button == tea.MouseLeft {
 				m.snap = nil
 				output := m.editOutputs[rect.index]
 				if output.MirrorOf == "" {
@@ -1427,15 +1435,15 @@ func (m *Model) updateLayoutMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if inspectorRect.contains(msg.X, msg.Y) {
 		wasFocused := m.layoutFocus == layoutFocusInspector && m.tab == tabLayout
 		m.layoutFocus = layoutFocusInspector
-		if tab, ok := m.inspectorTabAt(msg.X, msg.Y, inspectorRect); ok && msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft {
+		if tab, ok := m.inspectorTabAt(msg.X, msg.Y, inspectorRect); ok && msg.Action == mousePress && msg.Button == tea.MouseLeft {
 			m.inspectorTab = tab
 			m.normalizeInspectorField()
 			return m, nil
 		}
-		if field, line, ok := m.inspectorFieldLineAt(msg.Y, inspectorRect, compact, wasFocused); ok && msg.Action == tea.MouseActionPress {
+		if field, line, ok := m.inspectorFieldLineAt(msg.Y, inspectorRect, compact, wasFocused); ok && msg.Action == mousePress {
 			m.inspectorField = field
 			switch msg.Button {
-			case tea.MouseButtonLeft:
+			case tea.MouseLeft:
 				if value, ok := m.inspectorChoiceAt(msg.X, field, line, inspectorRect, compact); ok {
 					if field == 2 && value == scaleMoreValue {
 						m.openScalePicker()
@@ -1448,9 +1456,9 @@ func (m *Model) updateLayoutMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				return m, m.activateInspectorField()
-			case tea.MouseButtonWheelUp:
+			case tea.MouseWheelUp:
 				m.adjustInspectorField(1)
-			case tea.MouseButtonWheelDown:
+			case tea.MouseWheelDown:
 				m.adjustInspectorField(-1)
 			}
 		}
@@ -1499,8 +1507,8 @@ func (m Model) paneTitleContains(x, y int, pane hitRect, title string) bool {
 	return x >= start && x < start+lipgloss.Width(title)
 }
 
-func (m Model) updateProfilesMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft {
+func (m Model) updateProfilesMouse(msg mouseEvent) (tea.Model, tea.Cmd) {
+	if msg.Action != mousePress || msg.Button != tea.MouseLeft {
 		return m, nil
 	}
 
@@ -1512,9 +1520,9 @@ func (m Model) updateProfilesMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	for _, action := range []struct{ label, key string }{{"[Preview]", "enter"}, {"[Edit]", "l"}, {"[Rename]", "r"}, {"[Delete]", "d"}} {
 		if len(m.profiles) > 0 && m.visibleActionAt(msg.X, msg.Y, action.label) {
 			if action.key == "enter" {
-				return m.updateProfileKeys(tea.KeyMsg{Type: tea.KeyEnter})
+				return m.updateProfileKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 			}
-			return m.updateProfileKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(action.key)})
+			return m.updateProfileKeys(textKey(action.key))
 		}
 	}
 	if !listRect.contains(msg.X, msg.Y) {
@@ -1533,19 +1541,19 @@ func (m Model) updateProfilesMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) updateWorkspaceMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateWorkspaceMouse(msg mouseEvent) (tea.Model, tea.Cmd) {
 	settingsRect := m.workspaceSettingsRect()
 	if !settingsRect.contains(msg.X, msg.Y) {
 		return m, nil
 	}
 
 	inner := settingsRect.inner(m.styles.activePane)
-	if msg.Action == tea.MouseActionPress {
+	if msg.Action == mousePress {
 		switch msg.Button {
-		case tea.MouseButtonWheelUp:
+		case tea.MouseWheelUp:
 			m.moveWorkspaceSelection(-3, false)
 			return m, nil
-		case tea.MouseButtonWheelDown:
+		case tea.MouseWheelDown:
 			m.moveWorkspaceSelection(3, false)
 			return m, nil
 		}
@@ -1553,10 +1561,10 @@ func (m Model) updateWorkspaceMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 
 	scrollOffset := m.workspaceSettingsScrollOffset(inner.h)
 	fieldRow := msg.Y - inner.y + scrollOffset
-	if fieldRow >= 0 && fieldRow < len(workspaceFields) && msg.Action == tea.MouseActionPress {
+	if fieldRow >= 0 && fieldRow < len(workspaceFields) && msg.Action == mousePress {
 		m.workspaceEdit.SelectedField = fieldRow
 		switch msg.Button {
-		case tea.MouseButtonLeft:
+		case tea.MouseLeft:
 			m.adjustWorkspaceField(1)
 			m.markDirty()
 		}
@@ -1566,7 +1574,7 @@ func (m Model) updateWorkspaceMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	// Strategy-specific items start after the fields, a blank, and their header.
 	orderStart := inner.y + len(workspaceFields) + 2
 	visualY := msg.Y + scrollOffset
-	if msg.Action == tea.MouseActionPress && visualY >= orderStart {
+	if msg.Action == mousePress && visualY >= orderStart {
 		row := visualY - orderStart
 		if row >= 0 && row < m.workspaceListItemCount() {
 			m.workspaceEdit.SelectedField = len(workspaceFields) + row
@@ -1697,7 +1705,7 @@ func (m Model) modePickerItemIndexAt(x, y int) (int, bool) {
 
 	items := m.picker.List.VisibleItems()
 	start, end := m.picker.List.Paginator.GetSliceBounds(len(items))
-	return visibleListItemIndexAt(m.View(), x, y, items, start, end)
+	return visibleListItemIndexAt(m.render(), x, y, items, start, end)
 }
 
 func (m Model) saveDialogItemIndexAt(x, y int) (int, bool) {
@@ -1707,7 +1715,7 @@ func (m Model) saveDialogItemIndexAt(x, y int) (int, bool) {
 
 	items := m.saveDialog.List.VisibleItems()
 	start, end := m.saveDialog.List.Paginator.GetSliceBounds(len(items))
-	return visibleListItemIndexAt(m.View(), x, y, items, start, end)
+	return visibleListItemIndexAt(m.render(), x, y, items, start, end)
 }
 
 func visibleListItemIndexAt(view string, x, y int, items []list.Item, start, end int) (int, bool) {
@@ -2028,15 +2036,15 @@ func splitPaneWidths(total int, leftPercent int, minPane int) (int, int) {
 }
 
 // updateConfirmMouse gives Keep and Revert pointer parity with y and n.
-func (m Model) updateConfirmMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft || m.pending == nil {
+func (m Model) updateConfirmMouse(msg mouseEvent) (tea.Model, tea.Cmd) {
+	if msg.Action != mousePress || msg.Button != tea.MouseLeft || m.pending == nil {
 		return m, nil
 	}
 	switch {
 	case m.visibleActionAt(msg.X, msg.Y, confirmKeepLabel):
-		return m.updateConfirmKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("y")})
+		return m.updateConfirmKeys(textKey("y"))
 	case m.visibleActionAt(msg.X, msg.Y, confirmRevertLabel):
-		return m.updateConfirmKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+		return m.updateConfirmKeys(textKey("n"))
 	}
 	return m, nil
 }

@@ -57,8 +57,8 @@ func TestPostApplyCommandIsLastAndClickable(t *testing.T) {
 	if !strings.Contains(ansi.Strip(rows[len(rows)-2].value), "Post-apply command") {
 		t.Fatal(rows)
 	}
-	x, y := findVisiblePosition(t, m.View(), "[Edit command]")
-	if strings.Contains(ansi.Strip(m.View()), "(e)") {
+	x, y := findVisiblePosition(t, m.View().Content, "[Edit command]")
+	if strings.Contains(ansi.Strip(m.View().Content), "(e)") {
 		t.Fatal("shortcut hint leaked into action label")
 	}
 	next, _ := m.updateMouse(mousePressAt(x, y))
@@ -75,7 +75,7 @@ func TestHardwareSummaryFitsReviewTerminalSizes(t *testing.T) {
 		m.editOutputs[0].Model = "MPG321UR-QD"
 		m.editOutputs[0].PhysicalWidth = 710
 		m.editOutputs[0].PhysicalHeight = 400
-		view := ansi.Strip(m.View())
+		view := ansi.Strip(m.View().Content)
 		requireContains(t, view, "Max resolution", "Panel size", "Type", "Serial")
 		if lines := strings.Count(view, "\n") + 1; lines > m.height {
 			t.Fatalf("%dx%d view overflowed to %d lines", m.width, m.height, lines)

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/crmne/hyprmoncfg/internal/profile"
 )
 
@@ -86,7 +86,7 @@ func TestWorkspaceRowsAreInertWhileOff(t *testing.T) {
 		}
 		m.workspaceEdit.SelectedField = field
 		m.adjustWorkspaceField(1)
-		updated, _ := m.updateWorkspaceKeys(tea.KeyMsg{Type: tea.KeyEnter})
+		updated, _ := m.updateWorkspaceKeys(tea.KeyPressMsg{Code: tea.KeyEnter})
 		if updated.(Model).mode == modeNumericInput {
 			t.Fatalf("Enter on %s opened input while Off", workspaceFields[field])
 		}

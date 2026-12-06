@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/crmne/hyprmoncfg/internal/buildinfo"
@@ -412,7 +412,7 @@ func TestConfirmationDialogAcceptsAShiftedYes(t *testing.T) {
 		pending: &pendingApply{profile: profile.New("desk", nil)},
 	}
 
-	updated, cmd := m.updateConfirmKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'Y'}})
+	updated, cmd := m.updateConfirmKeys(textKey("Y"))
 	if cmd == nil {
 		t.Fatal("expected an uppercase Y to confirm")
 	}
@@ -431,7 +431,7 @@ func TestOriginShortcutMovesTheSelectedMonitorToZeroZero(t *testing.T) {
 		},
 	}
 
-	updated, cmd := m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'0'}})
+	updated, cmd := m.updateLayoutKeys(textKey("0"))
 	got := mustModel(t, updated)
 	if got.editOutputs[0].X != 0 || got.editOutputs[0].Y != 0 {
 		t.Fatalf("expected the selected monitor at 0,0, got %d,%d", got.editOutputs[0].X, got.editOutputs[0].Y)
@@ -460,7 +460,7 @@ func TestAMirroredDisplayCannotBeMovedOnItsOwn(t *testing.T) {
 		},
 	}
 
-	m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'0'}})
+	m.updateLayoutKeys(textKey("0"))
 	if m.editOutputs[0].X != 3820 || m.editOutputs[0].Y != 927 {
 		t.Fatalf("expected the mirror to stay where Hyprland put it, got %d,%d", m.editOutputs[0].X, m.editOutputs[0].Y)
 	}
@@ -492,7 +492,7 @@ func TestTabWalksThePanesAndBracketsAlwaysCycleMonitors(t *testing.T) {
 		{layoutFocusCanvas, inspectorTabColor},
 		{layoutFocusInspector, inspectorTabDisplay},
 	} {
-		m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyTab})
+		m.updateLayoutKeys(tea.KeyPressMsg{Code: tea.KeyTab})
 		if m.layoutFocus != want.focus || (want.focus == layoutFocusInspector && m.inspectorTab != want.tab) {
 			t.Fatalf("Tab landed on focus=%v tab=%v, want focus=%v tab=%v", m.layoutFocus, m.inspectorTab, want.focus, want.tab)
 		}
@@ -500,14 +500,14 @@ func TestTabWalksThePanesAndBracketsAlwaysCycleMonitors(t *testing.T) {
 
 	// Whatever pane has focus, the brackets mean monitors and nothing else.
 	before := m.inspectorTab
-	m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{']'}})
+	m.updateLayoutKeys(textKey("]"))
 	if m.selectedOutput != 1 {
 		t.Fatalf("expected ] to select the next monitor, got %d", m.selectedOutput)
 	}
 	if m.inspectorTab != before {
 		t.Fatal("expected ] to leave the Display/Color pane alone")
 	}
-	m.updateLayoutKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'['}})
+	m.updateLayoutKeys(textKey("["))
 	if m.selectedOutput != 0 {
 		t.Fatalf("expected [ to select the previous monitor, got %d", m.selectedOutput)
 	}
@@ -516,19 +516,19 @@ func TestTabWalksThePanesAndBracketsAlwaysCycleMonitors(t *testing.T) {
 func TestQuestionMarkShowsTheKeysForTheCurrentTab(t *testing.T) {
 	m := Model{styles: newStyles(), width: 100, height: 34, tab: tabWorkspaces}
 
-	updated, _ := m.updateMainKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	updated, _ := m.updateMainKeys(textKey("?"))
 	got := mustModel(t, updated)
 	if got.mode != modeKeybindings {
 		t.Fatalf("expected ? to open the keys dialog, got mode %v", got.mode)
 	}
 
-	view := ansi.Strip(got.View())
+	view := ansi.Strip(got.View().Content)
 	requireContains(t, view, "Keys", "Workspaces", "Adjust it", "PgUp PgDn", "Home End", "Anywhere", "Switch tabs")
 	if strings.Contains(view, "Snap beside") {
 		t.Fatalf("expected only the current tab's keys, got:\n%s", view)
 	}
 
-	closed, _ := got.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	closed, _ := got.Update(textKey("x"))
 	if mustModel(t, closed).mode != modeMain {
 		t.Fatal("expected any key to close the dialog")
 	}

@@ -3,7 +3,8 @@ package tui
 import (
 	"fmt"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/lipgloss/v2"
 	"github.com/muesli/termenv"
 )
 
@@ -264,4 +265,16 @@ func withBG(style lipgloss.Style, value string) lipgloss.Style {
 		return style
 	}
 	return style.Background(lipgloss.Color(value))
+}
+
+// textInput styles a text field: typed text in the value color, the
+// placeholder muted, and a blinking cursor in the terminal's own colors.
+func (s styles) textInput() textinput.Styles {
+	state := textinput.StyleState{
+		Text:        s.value,
+		Placeholder: s.subtle,
+		Suggestion:  lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
+		Prompt:      lipgloss.NewStyle(),
+	}
+	return textinput.Styles{Focused: state, Blurred: state, Cursor: textinput.CursorStyle{Blink: true}}
 }
