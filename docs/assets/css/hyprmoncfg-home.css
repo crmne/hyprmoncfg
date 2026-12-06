@@ -381,8 +381,8 @@
 html[data-hm-view="tui"] [data-hm-only="panel"],
 html:not([data-hm-view="tui"]) [data-hm-only="tui"] { display: none !important; }
 
-/* Above the install box; once its place scrolls under the nav, the
-   script pins it there (.is-stuck). The slot keeps its height. */
+/* Under the hero's Star and Sponsor; once its place scrolls under the nav,
+   the script pins it there (.is-stuck). The slot keeps its height. */
 .hm-view-slot { height: 46px; margin: 0 auto 16px; }
 
 .hm-view.is-stuck {
@@ -425,10 +425,6 @@ html:not([data-hm-view="tui"]) [data-hm-only="tui"] { display: none !important; 
    and the panel film do too. */
 .hm-square img,
 .hm-square video { border-radius: 0 !important; }
-
-/* The hero's install box has one line per view. */
-html:not([data-hm-view="tui"]) .VPHeroInstallCommands > .VPHeroInstallCommand:nth-child(2),
-html[data-hm-view="tui"] .VPHeroInstallCommands > .VPHeroInstallCommand:nth-child(1) { display: none; }
 
 /* Inside the theme's hero the switch keeps its own size. */
 .hm-view-slot .hm-view { box-sizing: border-box; height: 46px; align-items: center; }
