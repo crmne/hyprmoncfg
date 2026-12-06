@@ -73,7 +73,9 @@ curl -fsSL https://hyprmoncfg.dev/install | sh
 
 It adds the signed [pkgs.plenty.is](https://pkgs.plenty.is) repository to apt,
 dnf, zypper or pacman and installs the `hyprmoncfg` package, so updates come with
-the rest of the system. It installs nothing where the distribution has no
+the rest of the system. On Arch it replaces an AUR build of hyprmoncfg, and on
+Omarchy it also adds the [hyprmoncfg panel](https://github.com/crmne/omarchy-hyprmoncfg)
+to the bar. It installs nothing where the distribution has no
 Hyprland package (Debian 12 and 13, Ubuntu 24.04, openSUSE Leap); Fedora gets
 Hyprland from a COPR such as `sdegler/hyprland`, so add that first. Add
 `--dry-run` after `sh -s --` to see the commands first.
