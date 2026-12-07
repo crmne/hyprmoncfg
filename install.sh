@@ -304,6 +304,80 @@ install_panel() {
   fi
 }
 
+# use_hyprmoncfg_widgets offers, on Omarchy, the hyprmoncfg Workspaces
+# widget in place of Omarchy's Workspaces, and the hyprmoncfg panel in place
+# of Omarchy's Display icon: Omarchy's widgets don't follow the workspace plan
+# and profiles hyprmoncfg applies. It asks first, since it changes the bar;
+# with no terminal to ask on, or a no, it leaves the bar alone and
+# next_steps prints the commands. --widgets=hyprmoncfg or --widgets=omarchy answers ahead.
+WORKSPACES_URL=https://github.com/crmne/omarchy-hyprmoncfg-workspaces.git
+WORKSPACES_ID=crmne.hyprmoncfg-workspaces
+WIDGETS=""
+WIDGETS_TODO=""
+plugin_enabled() {
+  omarchy plugin list 2>/dev/null | awk -v id="$1" '$1 == id { found = 1; print $2 } END { if (!found) print "missing" }'
+}
+widgets_swapped() {
+  [ "$(plugin_enabled "$WORKSPACES_ID")" = enabled ] &&
+    [ "$(plugin_enabled omarchy.workspaces)" != enabled ] &&
+    [ "$(plugin_enabled omarchy.monitor)" != enabled ]
+}
+ask_widgets() {
+  [ -n "$WIDGETS" ] && return 0
+  WIDGETS=omarchy
+  WIDGETS_TODO=1
+  { [ -t 1 ] || [ -t 2 ]; } && { : </dev/tty; } 2>/dev/null || return 0
+  say ""
+  say "Omarchy's Workspaces and Display widgets don't follow hyprmoncfg's workspace plan"
+  say "and profiles. hyprmoncfg Workspaces and the hyprmoncfg panel do."
+  printf '%s ' "Use them in place of Omarchy's? (recommended) [Y/n]" >/dev/tty
+  answer=""
+  read -r answer </dev/tty || return 0
+  case "$answer" in
+    "" | [Yy]*) WIDGETS=hyprmoncfg; WIDGETS_TODO="" ;;
+  esac
+}
+# take_place ID OMARCHY_ID: put ID where Omarchy's widget is, then turn
+# Omarchy's off. Placing first keeps the spot; a bar without Omarchy's
+# widget gets ID where its manifest puts it.
+take_place() {
+  if [ "$(plugin_enabled "$2")" = enabled ]; then
+    if [ "$(plugin_enabled "$1")" = enabled ]; then
+      omarchy bar move "$1" --before "$2" >>"$WORK/widgets.log" 2>&1 || true
+    else
+      omarchy plugin enable "$1" --before "$2" >>"$WORK/widgets.log" 2>&1 ||
+        omarchy plugin enable "$1" >>"$WORK/widgets.log" 2>&1 || return 1
+    fi
+    omarchy plugin disable "$2" >>"$WORK/widgets.log" 2>&1 || return 1
+  elif [ "$(plugin_enabled "$1")" != enabled ]; then
+    omarchy plugin enable "$1" >>"$WORK/widgets.log" 2>&1 || return 1
+  fi
+}
+use_hyprmoncfg_widgets() {
+  [ "$PM" = pacman ] && on_omarchy || return 0
+  [ "$(id -u)" != 0 ] && [ -z "$PANEL_TODO" ] || return 0
+  if [ -z "$DRY_RUN" ] && widgets_swapped; then
+    ok "hyprmoncfg Workspaces and the hyprmoncfg panel are on the Omarchy bar"
+    return 0
+  fi
+  ask_widgets
+  [ "$WIDGETS" = hyprmoncfg ] || return 0
+  [ -e "$HOME/.config/omarchy/plugins/$WORKSPACES_ID" ] || show "omarchy plugin add $WORKSPACES_URL --yes"
+  show "omarchy plugin disable omarchy.workspaces; omarchy plugin disable omarchy.monitor"
+  [ -n "$DRY_RUN" ] && return 0
+  if { [ -e "$HOME/.config/omarchy/plugins/$WORKSPACES_ID" ] ||
+    omarchy plugin add "$WORKSPACES_URL" --yes >"$WORK/widgets.log" 2>&1; } &&
+    take_place "$WORKSPACES_ID" omarchy.workspaces &&
+    take_place crmne.hyprmoncfg omarchy.monitor; then
+    ok "hyprmoncfg Workspaces and the hyprmoncfg panel replace Omarchy's Workspaces and Display widgets"
+    say "  To go back: omarchy plugin enable omarchy.workspaces; omarchy plugin enable omarchy.monitor"
+  else
+    sed 's/^/    /' "$WORK/widgets.log" >&2
+    say "The widgets weren't switched; the commands are below."
+    WIDGETS_TODO=1
+  fi
+}
+
 need_root() {
   [ -n "$SUDO" ] || [ "$(id -u)" = 0 ] || [ -n "$DRY_RUN" ] ||
     die "installing hyprmoncfg needs root: run the installer as root, or install sudo."
@@ -318,6 +392,11 @@ next_steps() {
     say "  $(paint 1 "omarchy plugin add $PANEL_URL --enable")"
     say "                                              put the hyprmoncfg panel in the bar"
   fi
+  if [ -n "$WIDGETS_TODO" ]; then
+    say "  $(paint 1 "omarchy plugin add $WORKSPACES_URL --enable")"
+    say "  $(paint 1 "omarchy plugin disable omarchy.workspaces; omarchy plugin disable omarchy.monitor")"
+    say "                                              use hyprmoncfg's widgets in place of Omarchy's"
+  fi
   say ""
   say "Hyprland has to include the file hyprmoncfg writes: $GUIDE#configure-hyprland"
 }
@@ -327,7 +406,8 @@ DRY_RUN=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
-    *) echo "hyprmoncfg install: unknown argument $1 (--dry-run)" >&2; exit 2 ;;
+    --widgets=hyprmoncfg | --widgets=omarchy) WIDGETS=${1#--widgets=}; shift ;;
+    *) echo "hyprmoncfg install: unknown argument $1 (--dry-run, --widgets=hyprmoncfg|omarchy)" >&2; exit 2 ;;
   esac
 done
 COLOR=""
@@ -370,12 +450,14 @@ case "$PM" in
 esac
 if [ -n "$DRY_RUN" ]; then
   install_panel
+  use_hyprmoncfg_widgets
   say ""
   say "Dry run: nothing changed."
   exit 0
 fi
 ok "hyprmoncfg $(hyprmoncfg version 2>/dev/null | sed -n '1s/^hyprmoncfg \([^ ]*\).*/\1/p') installed; it updates with the rest of the system"
 install_panel
+use_hyprmoncfg_widgets
 next_steps
 }
 

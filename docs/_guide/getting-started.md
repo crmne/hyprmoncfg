@@ -18,7 +18,11 @@ It adds the signed [pkgs.plenty.is](https://pkgs.plenty.is) repository to apt,
 dnf, zypper or pacman and installs the `hyprmoncfg` package, so updates come with
 the rest of the system. On Arch it replaces an AUR build of hyprmoncfg, and on
 Omarchy it also adds the [hyprmoncfg panel](https://github.com/crmne/omarchy-hyprmoncfg)
-to the bar. It installs nothing where the distribution has no
+to the bar, then asks whether to use the panel and
+[hyprmoncfg Workspaces](https://github.com/crmne/omarchy-hyprmoncfg-workspaces) in
+place of Omarchy's Display and Workspaces widgets, which don't follow hyprmoncfg's
+workspace plan and profiles (`--widgets=hyprmoncfg` or `--widgets=omarchy` answers
+ahead). It installs nothing where the distribution has no
 Hyprland package (Debian 12 and 13, Ubuntu 24.04, openSUSE Leap); Fedora gets
 Hyprland from a COPR such as `sdegler/hyprland`, so add that first. Add
 `--dry-run` after `sh -s --` to see the commands first.
