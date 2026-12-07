@@ -49,7 +49,7 @@ jobs:
     if: inputs.version != ''
     permissions:
       contents: write
-    uses: crmne/native-packages/.github/workflows/package.yml@66a0e80d5f21537600dd6f647912023edd778157 # v0.14.3
+    uses: crmne/native-packages/.github/workflows/package.yml@76cc4b13f7d7cb02bfe69d520b90623bfe9c1f51 # v0.16.1
     with:
       version: ${{ inputs.version }}
       # Attaches DEB, RPM and Arch packages and AUR recipes to the release,
@@ -72,7 +72,7 @@ jobs:
           ruby-version: '4.0'
       - name: Install packaging CLI and source-recipe test dependency
         run: |
-          gem install native-packages --version 0.14.3 --no-document
+          gem install native-packages --version 0.16.1 --no-document
           gem install minitest --version 6.0.6 --no-document
       - name: Install packaging tools
         run: |
@@ -123,7 +123,7 @@ jobs:
           ruby-version: '4.0'
       - name: Install shared packaging tools
         run: |
-          gem install native-packages --version 0.14.3 --no-document
+          gem install native-packages --version 0.16.1 --no-document
           # nfpm needs a newer Go than go.mod's minimum, and setup-go from v6
           # pins GOTOOLCHAIN=local, so let this one install fetch its toolchain.
           GOTOOLCHAIN=auto go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0
