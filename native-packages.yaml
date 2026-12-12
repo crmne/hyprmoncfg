@@ -235,12 +235,6 @@ repositories:
     publish: manual
     notes: Import the upstream tag with git-buildpackage before updating debian/;
       source uploads need signing and sponsorship.
-  copr:
-    url: https://copr.fedorainfracloud.org/coprs/paolino/hyprmoncfg/
-    publish: manual
-    payload: rpm/hyprmoncfg.spec
-    notes: Build an SRPM with the release source/dependency archives, then submit
-      with copr-cli.
   obs:
     url: https://build.opensuse.org/package/show/home:paolino/hyprmoncfg
     publish: manual

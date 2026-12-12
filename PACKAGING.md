@@ -19,7 +19,7 @@ helpers. No packaging Gemfile or wrapper is needed.
 | `packaging/applications`, `icons`, `systemd` | Shared installation assets |
 | `packaging/arch` | AUR `PKGBUILD` templates for the stable, binary, and Git packages |
 | `packaging/debian` | Debian/Ubuntu source packaging, including changelog history |
-| `packaging/rpm` | One source RPM spec for Fedora COPR and openSUSE OBS |
+| `packaging/rpm` | Source RPM spec for openSUSE OBS |
 | `packaging/alpine`, `void`, `slackware` | Native source recipes |
 | `packaging/gentoo` | Source and binary ebuilds and maintainer metadata |
 | `packaging/nix` | Nix source package |
@@ -147,7 +147,7 @@ alongside locally prepared or pushed updates. It reports failed reads as unknown
 and exits unsuccessfully if a remote or API cannot be checked. Offline status uses
 cached Git refs and omits live request queries. A recipe in Git does not establish
 that a distribution has built or published a binary package. Service destinations
-such as COPR and OBS are listed with their URLs and remaining steps; their build
+such as OBS are listed with their URLs and remaining steps; their build
 status is not queried.
 
 GitHub request discovery needs the `gh` CLI authenticated for read access. Alpine
@@ -248,7 +248,7 @@ The registry also tracks destinations whose upload process needs additional tool
 
 | Destination | Generated payload | Remaining publishing step |
 |---|---|---|
-| Fedora COPR / openSUSE OBS | `rpm/hyprmoncfg.spec` plus cached source/deps archives | Build an SRPM with `rpmbuild -bs` and submit with authenticated `copr-cli`, or upload the spec and sources with `osc` |
+| openSUSE OBS | `rpm/hyprmoncfg.spec` plus cached source/deps archives | Upload the spec and sources with `osc` |
 | Debian Salsa / mentors | `debian/` plus source/deps archives | Import the upstream tag with `git-buildpackage`, build/sign the native source package, and follow the sponsorship/upload process |
 | Void Linux official | `void/template` | Resolve the Hyprland dependency requirement; Blackhole is the active submission target |
 | SlackBuilds.org | `slackware/` | Validate on supported Slackware and submit the payload |
