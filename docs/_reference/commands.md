@@ -100,6 +100,8 @@ Hyprland reload. Workspace placement and the Post-apply command still run. A
 lock screen waking with the displays then is not held up by a reload, and binds
 added at runtime survive it.
 
+When extending a profile, displays Hyprland reports as active headless outputs keep their current resolution and refresh rate.
+
 ## Exit behavior
 
 - CLI commands exit non-zero on Hyprland query failures, invalid layouts, missing profiles, or generated-config verification failures.

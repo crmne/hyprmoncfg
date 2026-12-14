@@ -57,6 +57,11 @@ func ExtendConnected(p Profile, monitors []hypr.Monitor) Profile {
 	})
 	counts := hypr.MonitorMatchCounts(monitors)
 	for _, m := range omitted {
+		// Headless outputs may advertise only a fallback mode. Keep the
+		// live mode set by the application that created the output.
+		if m.HardwareDetails.Backend == "headless" && !m.Disabled && m.Width > 0 && m.Height > 0 && m.RefreshRate > 0 {
+			m.AvailableModes = nil
+		}
 		// Choose a supported pair, not independent resolution/refresh maxima.
 		bestArea, bestRefresh := 0, 0.0
 		for _, mode := range m.AvailableModes {

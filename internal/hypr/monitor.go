@@ -82,6 +82,9 @@ type Monitor struct {
 	AvailableModes        []string  `json:"availableModes"`
 	ActiveWorkspace       Workspace `json:"activeWorkspace"`
 	ConnectorPath         string    `json:"-"`
+	HardwareDetails       struct {
+		Backend string `json:"backend"`
+	} `json:"hardwareDetails"`
 }
 
 func (m Monitor) Bitdepth() int {
