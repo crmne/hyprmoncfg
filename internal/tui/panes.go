@@ -405,6 +405,9 @@ func (m Model) profileDetailRows(p profile.Profile, summary profileMatchSummary,
 		{label: "Updated", value: m.styles.value.Render(p.UpdatedAt.Local().Format("2006-01-02 15:04"))},
 		{label: "Match", value: m.profileMatchVerdict(summary)},
 	}
+	if m.ipc == nil || m.daemonPriority {
+		rows = append(rows, detailRow{label: "Priority", value: m.styles.value.Render(strconv.Itoa(p.Priority))})
+	}
 	for _, reason := range m.profileMatchReasons(summary) {
 		rows = append(rows, detailRow{value: reason})
 	}

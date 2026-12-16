@@ -124,3 +124,18 @@ func TestRenameButtonOpensTheDialog(t *testing.T) {
 		t.Fatal("button did not open rename")
 	}
 }
+
+func TestProfilePriorityKey(t *testing.T) {
+	m := renameModel(t, "Desk")
+	_, cmd := press(t, m, textKey("+"))
+	if cmd == nil {
+		t.Fatal("no priority update")
+	}
+	if result := cmd().(saveMsg); result.err != nil {
+		t.Fatal(result.err)
+	}
+	p, err := m.store.Load("Desk")
+	if err != nil || p.Priority != 1 {
+		t.Fatalf("priority %v, %v", p.Priority, err)
+	}
+}

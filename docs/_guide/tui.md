@@ -4,6 +4,9 @@ description: The layout editor, display and color controls, save dialog, and wor
 nav_order: 2
 ---
 
+On Profiles, use `+` or `-` to change the selected profile’s priority
+when hardware scores tie. Save or discard pending edits first.
+
 ## Layout editor
 
 At narrow widths, footer Apply/Save/Keys actions take priority over project links

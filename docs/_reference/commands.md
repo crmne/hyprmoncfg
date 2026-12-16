@@ -100,6 +100,15 @@ Hyprland reload. Workspace placement and the Post-apply command still run. A
 lock screen waking with the displays then is not held up by a reload, and binds
 added at runtime survive it.
 
+When extending a profile, displays Hyprland reports as active headless outputs keep their current resolution and refresh rate.
+
+## Profile priority
+
+Use `hyprmoncfg priority Desk 5` to favor Desk when hardware scores tie.
+Values range from -100 to 100. For negative values use `hyprmoncfg priority -- Desk -5`.
+Changing priority leaves the current layout in place. The next automatic
+selection uses it. Set it to 0 to restore the default.
+
 ## Exit behavior
 
 - CLI commands exit non-zero on Hyprland query failures, invalid layouts, missing profiles, or generated-config verification failures.

@@ -79,8 +79,9 @@ type refreshMsg struct {
 	profileOverride string
 	// fallbacks maps connector names to displays the daemon runs below
 	// their saved settings.
-	fallbacks map[string]appstatus.MonitorFallback
-	rotation  *appstatus.Rotation
+	fallbacks      map[string]appstatus.MonitorFallback
+	rotation       *appstatus.Rotation
+	daemonPriority bool
 	// daemonRenames reports a daemon with rename_profile.
 	daemonRenames bool
 	daemonClient  *ipc.Client
@@ -352,6 +353,8 @@ type Model struct {
 	// calibrateOnAuto is set when an edit switched a panel from a fixed
 	// rotation to Auto; Update then records the position as upright.
 	calibrateOnAuto    bool
+	daemonPriority     bool
+	priorityPending    bool
 	daemonRenames      bool
 	profileModePending bool
 	refreshInFlight    bool
@@ -475,6 +478,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.profileOverride = msg.profileOverride
 			m.fallbacks = msg.fallbacks
 			m.rotation = msg.rotation
+			m.daemonPriority = msg.daemonPriority
 			m.daemonRenames = msg.daemonRenames
 		}
 		if msg.err != nil {
@@ -510,6 +514,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case saveMsg:
+		if msg.profileTab {
+			m.priorityPending = false
+		}
 		if msg.err != nil {
 			m.quitAfterApply = false
 			m.setStatusErr(msg.err.Error())
@@ -968,6 +975,30 @@ func (m *Model) updateLayoutKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 func (m Model) updateProfileKeys(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
+	case "+", "-":
+		if m.selectedProfile < 0 || m.selectedProfile >= len(m.profiles) || m.applying || m.priorityPending || m.dirty || (m.ipc != nil && !m.daemonPriority) {
+			return m, nil
+		}
+		p := m.profiles[m.selectedProfile]
+		value := p.Priority + 1
+		if msg.String() == "-" {
+			value = p.Priority - 1
+		}
+		if value < -100 || value > 100 {
+			return m, nil
+		}
+		m.priorityPending = true
+		return m, func() tea.Msg {
+			var err error
+			if m.ipc != nil {
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				err = m.ipc.SetPriority(ctx, p.Name, value)
+			} else {
+				err = m.store.SetPriority(p.Name, value)
+			}
+			return saveMsg{name: p.Name, err: err, profileTab: true}
+		}
 	case "space":
 		return m.toggleProfileAutomatic()
 	case "up", "k":
@@ -3299,6 +3330,7 @@ func (m Model) refreshCmd(background bool) tea.Cmd {
 			profileOverride: profileOverride,
 			fallbacks:       daemon.fallbacks,
 			rotation:        daemon.rotation,
+			daemonPriority:  daemon.priority,
 			daemonRenames:   daemon.renames,
 			daemonClient:    replacement,
 			background:      background,
@@ -3316,6 +3348,7 @@ type daemonProbe struct {
 	profileOverride string
 	fallbacks       map[string]appstatus.MonitorFallback
 	rotation        *appstatus.Rotation
+	priority        bool
 	renames         bool
 }
 
@@ -3339,6 +3372,7 @@ func daemonReachable(ctx context.Context, client *ipc.Client) daemonProbe {
 		version:         strings.TrimSpace(document.Version),
 		profileOverride: strings.TrimSpace(document.Daemon.ProfileOverride),
 		rotation:        document.Rotation,
+		priority:        document.Daemon.PrioritySupported,
 		renames:         document.Daemon.RenameSupported,
 	}
 	for _, monitor := range document.Monitors {

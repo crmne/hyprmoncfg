@@ -99,6 +99,7 @@ func EditorProfileFromOrientedState(profiles []Profile, monitors []hypr.Monitor,
 		draft.UpdatedAt = active.UpdatedAt
 		draft.Workspaces = active.Workspaces
 		draft.Exec = active.Exec
+		draft.Priority = active.Priority
 		source = &active
 	} else if suggested, _, ok := BestMatch(profiles, monitors); ok {
 		suggestedName = suggested.Name

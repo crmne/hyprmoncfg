@@ -48,6 +48,7 @@ func (s *Service) Status() (appstatus.Document, error) {
 	document := appstatus.Build(buildinfo.Version, true, profiles, monitors, rules, s.matchOptions())
 	document.Daemon.Unmanaged = !config.IsManaged(s.cfg.ConfigDir)
 	document.Daemon.RenameSupported = true
+	document.Daemon.PrioritySupported = true
 	if s.cfg.WatchOrientation != nil {
 		document.Rotation = s.rotation.status()
 	}
@@ -434,6 +435,22 @@ func (s *Service) Delete(params ipc.DeleteParams) error {
 		return errors.New("profile name is required")
 	}
 	if err := s.store.Delete(params.Name); err != nil {
+		return err
+	}
+	s.signalChange()
+	return nil
+}
+
+func (s *Service) SetPriority(params ipc.PriorityParams) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	s.pendingMu.Lock()
+	preview := s.pending != nil
+	s.pendingMu.Unlock()
+	if preview {
+		return fmt.Errorf("finish the preview before changing priority: %w", errPreviewActive)
+	}
+	if err := s.store.SetPriority(params.Name, params.Priority); err != nil {
 		return err
 	}
 	s.signalChange()

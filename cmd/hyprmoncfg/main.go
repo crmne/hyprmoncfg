@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -67,6 +68,7 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newApplyCmd(&configDir, &monitorsConf, &hyprConfig))
 	root.AddCommand(newDeleteCmd(&configDir))
 	root.AddCommand(newRenameCmd(&configDir))
+	root.AddCommand(newPriorityCmd(&configDir))
 	root.AddCommand(newDoctorCmd(&monitorsConf, &hyprConfig))
 	root.AddCommand(newManageCmd(&configDir, &monitorsConf, &hyprConfig))
 	root.AddCommand(newUnmanageCmd(&configDir, &monitorsConf, &hyprConfig))
@@ -400,6 +402,34 @@ func newDeleteCmd(configDir *string) *cobra.Command {
 			}
 			fmt.Printf("Deleted profile %q\n", args[0])
 			return nil
+		},
+	}
+}
+
+func newPriorityCmd(configDir *string) *cobra.Command {
+	return &cobra.Command{
+		Use: "priority <profile> <value>", Short: "Break equal display match scores with a priority from -100 to 100",
+		Args: cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			value, err := strconv.Atoi(args[1])
+			if err != nil || value < -100 || value > 100 {
+				return errors.New("priority must be between -100 and 100")
+			}
+			_, store, err := bootstrap(*configDir)
+			if err != nil {
+				return err
+			}
+			session, err := openWriterSession(cmd.Context())
+			if err != nil {
+				return err
+			}
+			defer session.Close()
+			if session.ipc != nil {
+				ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Second)
+				defer cancel()
+				return session.ipc.SetPriority(ctx, args[0], value)
+			}
+			return store.SetPriority(args[0], value)
 		},
 	}
 }

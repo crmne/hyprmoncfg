@@ -511,3 +511,24 @@ func TestClosedLidWithoutAnExternalLeavesScoringAlone(t *testing.T) {
 		t.Fatalf("with no external the panel is all there is: open %+v, closed %+v", open, closed)
 	}
 }
+
+func TestPriorityOnlyBreaksEqualScores(t *testing.T) {
+	monitors := []hypr.Monitor{{Name: "DP-1", Make: "Dell", Model: "Desk", Serial: "one", Width: 3840, Height: 2160, RefreshRate: 60, Scale: 1}}
+	alpha := FromMonitors("Alpha", monitors)
+	desk := FromMonitors("Desk", monitors)
+	best, _, ok := BestMatch([]Profile{desk, alpha}, monitors)
+	if !ok || best.Name != "Alpha" {
+		t.Fatal("default order changed")
+	}
+	desk.Priority = 1
+	best, _, ok = BestMatch([]Profile{alpha, desk}, monitors)
+	if !ok || best.Name != "Desk" {
+		t.Fatal("priority ignored")
+	}
+	desk.Outputs = append(desk.Outputs, OutputConfig{Key: "absent", Enabled: true, Width: 1920, Height: 1080, Scale: 1})
+	desk.Priority = 100
+	best, _, ok = BestMatch([]Profile{desk, alpha}, monitors)
+	if !ok || best.Name != "Alpha" {
+		t.Fatal("priority overrode a stronger match")
+	}
+}

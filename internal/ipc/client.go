@@ -160,6 +160,17 @@ func (c *Client) Delete(ctx context.Context, name string) error {
 	return c.call(ctx, MethodDelete, DeleteParams{Name: name}, nil)
 }
 
+func (c *Client) SetPriority(ctx context.Context, name string, priority int) error {
+	status, err := c.Status(ctx)
+	if err != nil {
+		return err
+	}
+	if !status.Daemon.PrioritySupported {
+		return errors.New("update and restart hyprmoncfgd to change profile priority")
+	}
+	return c.call(ctx, MethodPriority, PriorityParams{Name: name, Priority: priority}, nil)
+}
+
 // Rename gives a saved profile a new name through the daemon.
 func (c *Client) Rename(ctx context.Context, name, newName string) error {
 	status, err := c.Status(ctx)

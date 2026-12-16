@@ -1,6 +1,7 @@
 package profile
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -97,5 +98,26 @@ func TestExtendConnectedWithoutSurvivingDisplayStartsAtOrigin(t *testing.T) {
 	got := ExtendConnected(p, []hypr.Monitor{{Name: "DP-1", Disabled: true, AvailableModes: []string{"1920x1080@60Hz"}}})
 	if len(got.Outputs) != 1 || got.Outputs[0].X != 0 || got.Outputs[0].Y != 0 {
 		t.Fatalf("unexpected initial layout: %+v", got.Outputs)
+	}
+}
+
+func TestExtendConnectedRetainsHeadlessMode(t *testing.T) {
+	var m hypr.Monitor
+	if err := json.Unmarshal([]byte(`{
+		"name":"custom", "hardwareDetails":{"backend":"headless"},
+		"width":2754, "height":1892, "refreshRate":30, "scale":2,
+		"availableModes":["1920x1080@60Hz"]
+	}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	extend := func() OutputConfig {
+		return ExtendConnected(Profile{}, []hypr.Monitor{m}).Outputs[0]
+	}
+	if out := extend(); out.Width != 2754 || out.Height != 1892 || out.Refresh != 30 || out.Scale != 2 {
+		t.Fatalf("lost live mode: %+v", out)
+	}
+	m.HardwareDetails.Backend = "drm"
+	if out := extend(); out.Width != 1920 || out.Height != 1080 || out.Refresh != 60 {
+		t.Fatalf("ignored advertised mode: %+v", out)
 	}
 }

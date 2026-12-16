@@ -257,6 +257,9 @@ func BestMatchWith(profiles []Profile, monitors []hypr.Monitor, opts MatchOption
 		if candidates[i].score != candidates[j].score {
 			return candidates[i].score > candidates[j].score
 		}
+		if candidates[i].profile.Priority != candidates[j].profile.Priority {
+			return candidates[i].profile.Priority > candidates[j].profile.Priority
+		}
 		return strings.ToLower(candidates[i].profile.Name) < strings.ToLower(candidates[j].profile.Name)
 	})
 	return candidates[0].profile, candidates[0].score, true

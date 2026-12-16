@@ -119,3 +119,30 @@ func TestRenameRefusesTheForcedProfile(t *testing.T) {
 		t.Fatalf("forced profile renamed: %v", err)
 	}
 }
+
+func TestPriorityPreservesProfileAndBlocksDuringPreview(t *testing.T) {
+	store := profile.NewStore(t.TempDir())
+	p := profile.FromMonitors("Desk", wakeMonitors())
+	if err := store.Save(p); err != nil {
+		t.Fatal(err)
+	}
+	svc := &Service{store: store, pending: &pendingTransaction{}}
+	params := ipc.PriorityParams{Name: "Desk", Priority: 4}
+	if err := svc.SetPriority(params); !errors.Is(err, errPreviewActive) {
+		t.Fatal(err)
+	}
+	svc.pending = nil
+	if err := svc.SetPriority(params); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(p); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := store.Load("Desk")
+	if err != nil || saved.Priority != 4 {
+		t.Fatalf("priority lost: %v %d", err, saved.Priority)
+	}
+	if err := store.SetPriority("Desk", 101); err == nil {
+		t.Fatal("invalid priority accepted")
+	}
+}

@@ -251,7 +251,7 @@ So a profile you saved for working with the lid closed wins over an otherwise id
 
 For automatic switching, a profile must enable at least one connected display and have a positive score. A partial match can provide the base for a temporary extended layout: unfamiliar displays are added unless the profile explicitly sets `disable_unknown_outputs: true`. Deliberately disabled known displays remain off. Missing saved displays remain allowed, so undocking can still restore the laptop layout.
 
-Among eligible profiles, the highest score wins. Ties break alphabetically by profile name. A profile that mentions a monitor which is not plugged in pays for it either way, so the profile that describes exactly the connected displays beats a larger profile that happens to include them. The profiles tab shows every score, along with this breakdown for the selected profile.
+Among eligible profiles, the highest score wins. Ties favor the higher saved priority (default 0), then the alphabetically earlier name. A manual selection still takes precedence. A profile that mentions a monitor which is not plugged in pays for it either way, so the profile that describes exactly the connected displays beats a larger profile that happens to include them. The profiles tab shows every score, along with this breakdown for the selected profile.
 
 ### Another unit of the same model
 
@@ -336,3 +336,16 @@ Raw monitor-event arrival, slow or failed compositor queries, and reconciliation
 {% include alert.html type="tip" title="Separate Matching From Applying" content="If you're not sure whether the daemon picked the wrong profile or failed to apply the right one, test the profile directly with <code>hyprmoncfg apply &lt;name&gt;</code>. If the layout looks correct, the problem is matching, not applying -- check the logs and your profile directory." %}
 
 {% include alert.html type="important" title="Filing A Matching Bug" content="If you think the daemon selected the wrong profile, <a href=\"https://github.com/crmne/hyprmoncfg/issues/new\">open an issue</a> and include <strong>all</strong> profiles from <code>~/.config/hyprmoncfg/profiles/</code>, not just the one you expected to win. Matching depends on the full candidate set." %}
+
+### A disabled laptop panel still shows the boot splash
+
+An external-only profile can be active while the laptop panel retains a boot
+image. Compare the internal output in `hyprctl monitors all -j` with the matching
+connector under `/sys/class/drm/card*-eDP-*/`. Record its `status`, `enabled`
+and `dpms` files where available, plus the compositor and GPU versions.
+
+If Hyprland reports the panel disabled at 0x0 while the kernel reports it
+enabled and powered on, preserve the profile. A disabled panel is expected to
+have no active mode. In [one reported case](https://github.com/crmne/hyprmoncfg/issues/147),
+switching to another virtual console and back cleared the image temporarily.
+The daemon leaves intentional disables alone and never switches consoles.

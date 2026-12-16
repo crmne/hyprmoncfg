@@ -72,7 +72,26 @@ func (s *Store) Load(name string) (Profile, error) {
 	return s.loadFromPath(path)
 }
 
-func (s *Store) Save(p Profile) error {
+// SetPriority updates only matching metadata. Ordinary editor saves preserve
+// it, including saves from clients that predate the field.
+func (s *Store) SetPriority(name string, priority int) error {
+	if priority < -100 || priority > 100 {
+		return errors.New("priority must be between -100 and 100")
+	}
+	p, err := s.Load(name)
+	if err != nil {
+		return err
+	}
+	if p.Name != name {
+		return fmt.Errorf("profile %q not found", name)
+	}
+	p.Priority = priority
+	return s.save(p, true)
+}
+
+func (s *Store) Save(p Profile) error { return s.save(p, false) }
+
+func (s *Store) save(p Profile, changingPriority bool) error {
 	if err := s.Ensure(); err != nil {
 		return err
 	}
@@ -84,6 +103,9 @@ func (s *Store) Save(p Profile) error {
 	path := s.PathsForName(p.Name).JSON
 	if existing, err := s.loadFromPath(path); err == nil {
 		p.CreatedAt = existing.CreatedAt
+		if !changingPriority {
+			p.Priority = existing.Priority
+		}
 	}
 	if p.CreatedAt.IsZero() {
 		p.CreatedAt = time.Now().UTC()

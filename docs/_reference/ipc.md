@@ -48,6 +48,7 @@ Errors replace `result` with an object containing a stable `code`, a human-reada
 | `save` | full `profile` | none |
 | `delete` | `name` | none |
 | `rename_profile` | `name`, `new_name` | none |
+| `set_profile_priority` | `name`, integer `priority` from -100 to 100. Requires `daemon.priority_supported` | none |
 | `set_profile_auto` | `enabled` boolean | none |
 | `set_rotation` | optional `locked`, `reversed`, or `calibrate` booleans | none |
 

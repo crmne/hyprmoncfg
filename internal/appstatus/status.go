@@ -98,7 +98,8 @@ type Daemon struct {
 	// Unmanaged reports that monitor configuration was handed back to Hyprland.
 	// The zero value means managed, so a client that never sets it, or one too
 	// old to know the field, reads as the behavior hyprmoncfg has always had.
-	Unmanaged bool `json:"unmanaged,omitempty"`
+	Unmanaged         bool `json:"unmanaged,omitempty"`
+	PrioritySupported bool `json:"priority_supported,omitempty"`
 	// RenameSupported gates rename_profile, which older daemons do not have.
 	RenameSupported bool `json:"rename_supported,omitempty"`
 	// ProfileOverride names the profile a person confirmed manually for the
@@ -131,6 +132,7 @@ type ProfileMatch struct {
 }
 
 type ProfileSummary struct {
+	Priority                int                   `json:"priority,omitempty"`
 	Name                    string                `json:"name"`
 	OutputCount             int                   `json:"output_count"`
 	EnabledOutputs          int                   `json:"enabled_outputs"`
@@ -412,6 +414,7 @@ func Build(version string, daemonRunning bool, profiles []profile.Profile, monit
 		}
 		document.Profiles = append(document.Profiles, ProfileSummary{
 			Name:                    saved.Name,
+			Priority:                saved.Priority,
 			OutputCount:             len(saved.Outputs),
 			EnabledOutputs:          enabledOutputs,
 			ConnectedOutputs:        match.EnabledMatched + match.DisabledMatched + match.ModelMatched,

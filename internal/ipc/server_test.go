@@ -45,6 +45,8 @@ func (h *testHandler) Commit(_ string, _ CommitParams) error       { return nil 
 func (h *testHandler) Revert(_ string, _ TransactionParams) error  { return h.revertErr }
 func (h *testHandler) Save(_ SaveParams) error                     { return nil }
 func (h *testHandler) Delete(_ DeleteParams) error                 { return nil }
+func (h *testHandler) SetPriority(PriorityParams) error            { return nil }
+
 func (h *testHandler) Rename(params RenameParams) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -238,6 +238,11 @@ func (s *Server) dispatch(owner string, client *serverClient, request Request) R
 		if err = decodeParams(request.Params, &params); err == nil {
 			err = s.Handler.Delete(params)
 		}
+	case MethodPriority:
+		var params PriorityParams
+		if err = decodeParams(request.Params, &params); err == nil {
+			err = s.Handler.SetPriority(params)
+		}
 	case MethodRename:
 		var params RenameParams
 		if err = decodeParams(request.Params, &params); err == nil {

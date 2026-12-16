@@ -92,6 +92,7 @@ type WorkspaceSettings struct {
 }
 
 type Profile struct {
+	Priority              int               `json:"priority,omitempty"`
 	DisableUnknownOutputs bool              `json:"disable_unknown_outputs,omitempty"`
 	Name                  string            `json:"name"`
 	CreatedAt             time.Time         `json:"created_at"`
@@ -173,6 +174,9 @@ func (p *Profile) SortOutputs() {
 }
 
 func (p Profile) Validate() error {
+	if p.Priority < -100 || p.Priority > 100 {
+		return fmt.Errorf("priority must be between -100 and 100")
+	}
 	if strings.TrimSpace(p.Name) == "" {
 		return fmt.Errorf("profile name cannot be empty")
 	}

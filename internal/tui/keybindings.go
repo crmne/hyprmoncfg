@@ -64,6 +64,10 @@ func (m Model) keyGroupsFor(tab mainTab) []keyGroup {
 				{"d", "Delete it"},
 			},
 		})
+		if m.ipc == nil || m.daemonPriority {
+			profileKeys := &groups[len(groups)-1]
+			profileKeys.bindings = append(profileKeys.bindings, keyBinding{"+ / -", "Change tie-breaking priority"})
+		}
 		if m.renameAvailable() {
 			profileKeys := &groups[len(groups)-1]
 			profileKeys.bindings = append(profileKeys.bindings, keyBinding{"r", "Rename it"})
