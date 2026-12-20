@@ -80,13 +80,13 @@ After the GitHub release has finished publishing:
 
 ```sh
 git fetch origin --tags
-gem install native-packages --version 0.14.1
+gem install native-packages --version 0.17.0
 native-packages validate
 native-packages build --release v1.18.3
 ruby scripts/package_sources.rb prepare 1.18.3
 ```
 
-Requirements: Ruby 3.2+, native-packages 0.14.1, nFPM 2.47.0, Git, curl, `bsdtar`, `readelf`, Go at least
+Requirements: Ruby 3.2+, native-packages 0.17.0, nFPM 2.47.0, Git, curl, `bsdtar`, `readelf`, Go at least
 as new as the release's `go.mod`, Nix (`nix hash path`, without a Nix daemon), and Arch's `makepkg`
 or Docker for AUR metadata. The Packaging GitHub
 Actions workflow provides the required tools if you prefer to run this in CI.
@@ -271,6 +271,34 @@ files and the AUR recipes, attaches them to the release, and pushes the AUR
 recipes. In parallel it prepares the other source recipes with the generator,
 and a following release job attaches that archive.
 
+### Prereleases
+
+A tag with a `-` (`v1.2.3-beta.1`, `-alpha.N`, `-rc.N`) runs the same workflows
+as a prerelease. Commit its notes as `docs/releases/1.2.3-beta.1.md` first.
+GoReleaser publishes the archives and the release is marked a prerelease. Its
+DEB, RPM and Arch packages are then built from the same
+[`native-packages.yaml`](native-packages.yaml) (`release.prereleases: true`),
+attached to the prerelease and, while `PUBLISH_HOSTED` is true, published to the
+**beta channel** of the repositories at pkgs.plenty.is. The beta channel is a
+repository of its own in each stable one's `beta/` folder (`apt/beta`,
+`rpm/beta`, `arch/beta`), named `plenty-beta` and signed by the same key. A
+prerelease goes there alone; a stable release goes to stable and then to beta,
+so beta always offers the newest build of either kind. `beta: true` on `apt`,
+`dnf` and `pacman` turns it on.
+
+Nobody gets a prerelease without adding the beta repository: the stable
+repositories and the AUR never see one. native-packages leaves every recipe in
+`templates` to stable releases and says so in the build's log, the workflow
+skips the AUR push, and the Packaging workflow generates and attaches no source
+recipes for the other distributions.
+
+The repositories are shared with Plenty's other apps. Every app that publishes
+there must use native-packages 0.16.1 or later, or its stable release indexes
+the beta RPMs into the stable repository.
+
+Delete a test prerelease with `gh release delete v1.2.3-beta.1 --cleanup-tag`.
+That leaves its packages in the beta repositories.
+
 `packaging-checksums.txt` covers the binary packages and
 `hyprmoncfg-<version>-packaging.tar.xz` (the AUR recipes);
 `source-packaging-checksums.txt` covers `hyprmoncfg-<version>-source-recipes.tar.xz`.
@@ -300,7 +328,7 @@ Each tagged release publishes:
 - `hyprmoncfg-<version>-deps.tar.xz`
 - Native `.deb` and `.rpm` packages for amd64/x86_64 and arm64/aarch64
 - `checksums.txt`
-- `hyprmoncfg-<version>-packaging.tar.xz` (AUR recipes), `hyprmoncfg-<version>-source-recipes.tar.xz` (other distributions), `packaging-checksums.txt` and `source-packaging-checksums.txt` after stable release packaging succeeds
+- `hyprmoncfg-<version>-packaging.tar.xz` (AUR recipes), `hyprmoncfg-<version>-source-recipes.tar.xz` (other distributions), `packaging-checksums.txt` and `source-packaging-checksums.txt` after stable release packaging succeeds (a prerelease has its packages and neither recipe archive)
 - GitHub's automatic source archive for the tag
 
 The binary archives contain:

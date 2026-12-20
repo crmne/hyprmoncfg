@@ -67,15 +67,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$GITHUB_REF_NAME" --prerelease
 
+  # DEB, RPM and Arch packages and the AUR recipes attached to the release,
+  # the AUR recipes pushed and the packages published to pkgs.plenty.is. A
+  # prerelease builds its DEB, RPM and Arch packages alone, from the same
+  # configuration, attaches them and publishes them to the beta channel
+  # there, never to the stable one or the AUR. It runs after goreleaser has
+  # marked the release a prerelease, which attaching the packages checks.
   packaging:
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: goreleaser
     uses: ./.github/workflows/packaging.yml
     with:
       version: ${{ github.ref_name }}
     secrets: inherit
 
+  # Stable releases only: packaging generates no source recipes for a
+  # prerelease.
   publish-source-recipes:
+    if: ${{ !contains(github.ref_name, '-') }}
     needs: packaging
     runs-on: ubuntu-latest
     steps:

@@ -6,7 +6,7 @@
 ---
 schema: 1
 tool:
-  version: 0.16.1
+  version: 0.17.0
   nfpm: 2.47.0
 nfpm:
   maintainer: Carmine Paolino <carmine@paolino.me>
@@ -91,6 +91,10 @@ targets:
 release:
   repository: crmne/hyprmoncfg
   checksums: checksums.txt
+  # A prerelease (v1.2.3-beta.1) builds from this file too: its DEB, RPM
+  # and Arch packages, with none of the recipes in templates, which
+  # native-packages leaves to stable releases.
+  prereleases: true
 # Local inputs serve snapshot builds; releases verify the published assets.
 assets:
   SOURCE:
@@ -246,14 +250,17 @@ repositories:
     payload: slackware
     notes: Validate on supported Slackware and submit the SlackBuild payload.
 # The signed repositories at pkgs.plenty.is, shared with Plenty's other
-# apps under one name, "plenty". Stable releases only: native-packages never
-# publishes a prerelease here, and packaging.yml publishes only while the
-# repository variable PUBLISH_HOSTED is true.
+# apps under one name, "plenty". Each has a beta channel (beta: true), a
+# repository of its own named "plenty-beta" in its beta/ folder: a stable
+# release goes to both, a prerelease to beta alone, so only machines that
+# added the beta repository are offered one. packaging.yml publishes only
+# while the repository variable PUBLISH_HOSTED is true.
 apt:
   url: https://pkgs.plenty.is/apt
   name: plenty
   signing_key: B0B95BF2B3E883399AD408210F7B5D50F63E25E8
   keep: 5
+  beta: true
   bucket:
     endpoint: https://7750c5bde5546d783eb87779b06ea410.r2.cloudflarestorage.com
     name: pkgs
@@ -264,6 +271,7 @@ dnf:
   name: plenty
   signing_key: B0B95BF2B3E883399AD408210F7B5D50F63E25E8
   keep: 5
+  beta: true
   bucket:
     endpoint: https://7750c5bde5546d783eb87779b06ea410.r2.cloudflarestorage.com
     name: pkgs
@@ -274,6 +282,7 @@ pacman:
   name: plenty
   signing_key: B0B95BF2B3E883399AD408210F7B5D50F63E25E8
   keep: 5
+  beta: true
   bucket:
     endpoint: https://7750c5bde5546d783eb87779b06ea410.r2.cloudflarestorage.com
     name: pkgs
