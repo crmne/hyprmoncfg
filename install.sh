@@ -210,7 +210,11 @@ install_dnf() {
   [ -n "$DRY_RUN" ] || sed -i.bak "s|^gpgkey *=.*|gpgkey=file://$key_file|" "$WORK/$REPO_NAME.repo"
   run $SUDO install -m 0644 "$WORK/$REPO_NAME.repo" /etc/yum.repos.d/$REPO_NAME.repo
   added
-  quiet $SUDO dnf install -y $PACKAGE
+  # dnf install leaves an installed package at its version, so running the
+  # installer again to update it takes an upgrade too. The repositories'
+  # lists are read again once, for both.
+  quiet $SUDO dnf install -y --refresh $PACKAGE
+  quiet $SUDO dnf upgrade -y $PACKAGE
 }
 
 install_zypper() {
