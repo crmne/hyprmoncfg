@@ -2,5 +2,8 @@ source "https://rubygems.org"
 
 gem "jekyll", "~> 4.4"
 gem "webrick", "~> 1.8"
+# Liquid loads it, and Ruby has not bundled it since 3.4; it came in through
+# google-protobuf until 4.37 dropped it.
+gem "bigdecimal"
 gem "jekyll-vitepress-theme", "~> 1.15"
 gem "jekyll-redirect-from"
