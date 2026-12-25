@@ -17,9 +17,14 @@ import (
 )
 
 const (
-	watcherCommand      = "omarchy-hyprland-monitor-watch"
-	watcherDescription  = "omarchy-hyprland-monitor-watch"
+	watcherCommand     = "omarchy-hyprland-monitor-watch"
+	watcherDescription = "omarchy-hyprland-monitor-watch"
+
+	// defaultPollInterval bounds how long a watcher can run after a launch that
+	// is still starting, or when systemd cannot report launches.
 	defaultPollInterval = time.Second
+	idleInterval        = time.Minute
+	launchChecks        = 10
 )
 
 type systemdUnit struct {
@@ -38,6 +43,10 @@ type Owner struct {
 	pollInterval time.Duration
 	logf         func(format string, args ...any)
 	sessionAlive func() bool
+	// launches reports new watcher scopes; nil when they cannot be watched.
+	launches func(context.Context) <-chan struct{}
+	// check stops a running watcher; nil means suppress.
+	check func(context.Context) (bool, error)
 
 	mu        sync.Mutex
 	claimed   bool
@@ -64,11 +73,12 @@ func New(logf func(format string, args ...any)) *Owner {
 		pollInterval: defaultPollInterval,
 		logf:         logf,
 		sessionAlive: hyprlandSessionAlive,
+		launches:     watchLaunches,
 	}
 }
 
-// Start synchronously suppresses an existing watcher, then continues checking
-// in the background. The background check covers the common startup ordering
+// Start synchronously suppresses an existing watcher, then stops any that
+// starts later in the background. That covers the common startup ordering
 // where hyprmoncfgd starts just before Omarchy launches its watcher.
 func (o *Owner) Start(ctx context.Context) {
 	o.lifecycle.Lock()
@@ -80,7 +90,10 @@ func (o *Owner) Start(ctx context.Context) {
 		return
 	}
 
-	o.recordSuppressResult(o.suppress(ctx))
+	if o.check == nil {
+		o.check = o.suppress
+	}
+	o.recordSuppressResult(o.check(ctx))
 
 	// A manage request has a short-lived context; ownership lasts until Release.
 	watchCtx, cancel := context.WithCancel(context.Background())
@@ -91,24 +104,58 @@ func (o *Owner) Start(ctx context.Context) {
 	o.wg.Add(1)
 	go func() {
 		defer o.wg.Done()
-		ticker := time.NewTicker(o.pollInterval)
-		defer ticker.Stop()
+		o.watch(watchCtx)
+	}()
+}
 
-		for {
-			select {
-			case <-watchCtx.Done():
-				return
-			case <-ticker.C:
-				stopped, err := o.suppress(watchCtx)
-				if watchCtx.Err() != nil {
-					// Shutdown kills the systemctl child mid-flight; that is
-					// not a suppression failure worth logging.
-					continue
-				}
-				o.recordSuppressResult(stopped, err)
+// watch looks for a watcher whenever systemd reports one starting, and once a
+// minute in case a report was missed. While systemd cannot be watched it looks
+// every pollInterval instead.
+func (o *Owner) watch(ctx context.Context) {
+	watchLaunches := o.launches
+	if watchLaunches == nil {
+		watchLaunches = func(context.Context) <-chan struct{} { return nil }
+	}
+
+	var launches <-chan struct{}
+	quick := 0 // Checks left before going back to idleInterval.
+	for {
+		wait := idleInterval
+		if launches == nil || quick > 0 {
+			wait = o.pollInterval
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case _, open := <-launches:
+			timer.Stop()
+			if !open {
+				launches = nil
+				continue
+			}
+			// The scope may still be starting, so keep looking for a while.
+			quick = launchChecks
+		case <-timer.C:
+			quick = max(quick-1, 0)
+			if launches == nil {
+				// Watch first, then check: no launch falls in between.
+				launches = watchLaunches(ctx)
 			}
 		}
-	}()
+
+		stopped, err := o.check(ctx)
+		if ctx.Err() != nil {
+			// Shutdown kills the systemctl child mid-flight; that is not a
+			// suppression failure worth logging.
+			return
+		}
+		if err != nil {
+			quick = max(quick, 1)
+		}
+		o.recordSuppressResult(stopped, err)
+	}
 }
 
 // Release stops background suppression and restores the Omarchy watcher when
