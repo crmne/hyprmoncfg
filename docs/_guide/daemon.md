@@ -348,4 +348,4 @@ If Hyprland reports the panel disabled at 0x0 while the kernel reports it
 enabled and powered on, preserve the profile. A disabled panel is expected to
 have no active mode. In [one reported case](https://github.com/crmne/hyprmoncfg/issues/147),
 switching to another virtual console and back cleared the image temporarily.
-The daemon leaves intentional disables alone and never switches consoles.
+The daemon leaves intentional disables alone and never switches consoles for one.
