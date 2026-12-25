@@ -26,11 +26,17 @@ omarchy_monitor_panel_settings = false`
 // own command writes monitors.lua and reloads, and this file, loaded last,
 // puts the profile's scale straight back (#131). hyprmoncfg scale saves the
 // new scale to the profile instead.
+//
+// Omarchy names the key through its keyboard module (4.6): by key code on
+// layouts that type "/" only with Shift, where a SLASH bind never fires (#151).
+// Omarchy releases without the module bind SLASH.
 const omarchyScaleKeys = `-- Omarchy's scale keys would write monitors.lua, which this file overrides.
 -- hyprmoncfg saves the new scale to the profile in use instead.
 if type(o) == "table" and type(o.rebind) == "function" then
-  o.rebind("SUPER + SLASH", "Monitor scaling up", "hyprmoncfg scale up")
-  o.rebind("SUPER + ALT + SLASH", "Monitor scaling down", "hyprmoncfg scale down")
+  local found, slash = pcall(function() return require("default.hypr.keyboard").key("SLASH") end)
+  if not found or type(slash) ~= "string" then slash = "SLASH" end
+  o.rebind("SUPER + " .. slash, "Monitor scaling up", "hyprmoncfg scale up")
+  o.rebind("SUPER + ALT + " .. slash, "Monitor scaling down", "hyprmoncfg scale down")
 end`
 
 // omarchyMirrorToggle keeps Omarchy's Mirror Display action working. Its toggle

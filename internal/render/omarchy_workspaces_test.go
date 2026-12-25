@@ -277,3 +277,53 @@ o = nil
 		t.Fatalf("scale key section failed: %v\n%s", err, output)
 	}
 }
+
+// Omarchy binds its scale keys by key code on layouts that need Shift for "/",
+// where a SLASH bind never fires (#151). Its keyboard module says which key.
+func TestOmarchyScaleKeysReplaceTheKeyOmarchyBinds(t *testing.T) {
+	lua, err := exec.LookPath("lua")
+	if err != nil {
+		t.Skip("Lua interpreter is required for the generated-config runtime check")
+	}
+	for name, tc := range map[string]struct{ module, key string }{
+		"a layout that needs Shift":          {`return { key = function(name) assert(name == "SLASH"); return "code:61" end }`, "code:61"},
+		"a layout that does not":             {`return { key = function(name) return name end }`, "SLASH"},
+		"a module without key lookup":        {`return { selected = function() return {} end }`, "SLASH"},
+		"a key lookup that fails":            {`return { key = function() error("broken") end }`, "SLASH"},
+		"a key lookup without an answer":     {`return { key = function() end }`, "SLASH"},
+		"a module that is not a table":       {`return true`, "SLASH"},
+		"a module that does not load":        {`error("broken")`, "SLASH"},
+		"an Omarchy without keyboard module": {"", "SLASH"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			script := `
+package.path, package.cpath = "", ""
+local module, key = ` + luaQuote(tc.module) + `, ` + luaQuote(tc.key) + `
+if module ~= "" then
+  package.preload["default.hypr.keyboard"] = assert(load(module))
+end
+local bound = {
+  ["SUPER + " .. key] = "omarchy-hyprland-monitor-scaling up",
+  ["SUPER + ALT + " .. key] = "omarchy-hyprland-monitor-scaling down",
+}
+o = { rebind = function(keys, description, command) bound[keys] = command end }
+` + omarchyScaleKeys + `
+local count = 0
+for keys, command in pairs(bound) do
+  count = count + 1
+  assert(command:find("^hyprmoncfg scale "), keys .. " still runs " .. command)
+end
+assert(count == 2, "expected two scale keys, got " .. count)
+assert(bound["SUPER + " .. key] == "hyprmoncfg scale up")
+assert(bound["SUPER + ALT + " .. key] == "hyprmoncfg scale down")
+`
+			path := filepath.Join(t.TempDir(), "scale_key.lua")
+			if err := os.WriteFile(path, []byte(script), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if output, err := exec.Command(lua, path).CombinedOutput(); err != nil {
+				t.Fatalf("scale key section failed: %v\n%s", err, output)
+			}
+		})
+	}
+}

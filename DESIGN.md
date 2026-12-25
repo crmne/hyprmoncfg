@@ -200,7 +200,9 @@ slot (workspace 11 shows as 1 on the second display), and the status document's
 Decision, 2026-11-18 (#131): while hyprmoncfg manages displays on Omarchy,
 the generated Lua binds Super + / and Super + Alt + / to `hyprmoncfg scale up`
 and `down`, which change the focused display's scale through the daemon and
-save it to the profile the live layout comes from. Omarchy 4.5's display
+save it to the profile the live layout comes from. It asks Omarchy's keyboard
+module which key that is, since Omarchy binds it by key code on layouts that
+type / only with Shift (#151). Omarchy 4.5's display
 panel runs its scaling command directly, so the daemon also imports the scale
 each new line of Omarchy's `monitor-scaling.log` records, as it imports the
 panel settings file of later releases. Handing management back removes the
