@@ -75,7 +75,7 @@ jobs:
           go-version-file: go.mod
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '4.0'
+          ruby-version: '4.1'
       - name: Install packaging CLI and source-recipe test dependency
         run: |
           gem install native-packages --version 0.17.0 --no-document
@@ -126,7 +126,7 @@ jobs:
           go-version-file: go.mod
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '4.0'
+          ruby-version: '4.1'
       - name: Install shared packaging tools
         run: |
           gem install native-packages --version 0.17.0 --no-document
