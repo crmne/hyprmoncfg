@@ -246,18 +246,27 @@ func TestNewScopeAcceptsOnlyScopeAnnouncements(t *testing.T) {
 		"a removed unit": {&dbus.Signal{Name: systemdManager + ".UnitRemoved", Body: []any{"app.scope", path}}, false},
 		"another body":   {&dbus.Signal{Name: systemdManager + ".UnitNew", Body: []any{"app.scope"}}, false},
 	} {
-		if _, got := newScope(tc.signal); got != tc.want {
+		unit, got := newScope(tc.signal)
+		if got != tc.want {
 			t.Errorf("%s: newScope = %v, want %v", name, got, tc.want)
+		}
+		if tc.want && unit != "app.scope" {
+			t.Errorf("%s: newScope = %q, want %q", name, unit, "app.scope")
 		}
 	}
 }
 
 // userManager answers for systemd on a private bus. Like systemd, it stays
-// silent until a client subscribes.
+// silent until a client subscribes, loads a unit when a property is read on
+// its object path, and announces every load with UnitNew.
 type userManager struct {
 	conn         *dbus.Conn
 	subscribed   atomic.Bool
+	mu           sync.Mutex
+	units        map[string]dbus.ObjectPath
+	loaded       map[string]bool
 	descriptions map[dbus.ObjectPath]string
+	reloads      int
 }
 
 func (m *userManager) Subscribe() *dbus.Error {
@@ -265,10 +274,40 @@ func (m *userManager) Subscribe() *dbus.Error {
 	return nil
 }
 
+func (m *userManager) GetUnit(name string) (dbus.ObjectPath, *dbus.Error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	path, ok := m.units[name]
+	if !ok || !m.loaded[name] {
+		return "", dbus.NewError(systemdName+".NoSuchUnit", []any{"Unit " + name + " not loaded."})
+	}
+	return path, nil
+}
+
 func (m *userManager) Get(msg dbus.Message, iface, property string) (dbus.Variant, *dbus.Error) {
 	path, _ := msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath)
+	m.mu.Lock()
+	var name string
+	for unit, unitPath := range m.units {
+		if unitPath == path {
+			name = unit
+			break
+		}
+	}
 	description, found := m.descriptions[path]
-	if !found || iface != systemdName+".Unit" || property != "Description" {
+	reload := name != "" && !m.loaded[name]
+	if reload {
+		m.loaded[name] = true
+		m.reloads++
+	}
+	m.mu.Unlock()
+
+	if reload {
+		if err := m.conn.Emit(systemdPath, systemdManager+".UnitNew", name, path); err != nil {
+			return dbus.Variant{}, dbus.MakeFailedError(err)
+		}
+	}
+	if name == "" || !found || iface != systemdName+".Unit" || property != "Description" {
 		return dbus.Variant{}, dbus.MakeFailedError(errors.New("no such unit"))
 	}
 	return dbus.MakeVariant(description), nil
@@ -276,12 +315,37 @@ func (m *userManager) Get(msg dbus.Message, iface, property string) (dbus.Varian
 
 func (m *userManager) launch(t *testing.T, unit string, path dbus.ObjectPath) {
 	t.Helper()
+	m.mu.Lock()
+	m.units[unit] = path
+	m.loaded[unit] = true
+	m.mu.Unlock()
+	m.announce(t, unit, path)
+}
+
+// collect drops a unit from the loaded set and announces it anyway, which is
+// what systemctl stop leaves behind for a --collect scope.
+func (m *userManager) collect(t *testing.T, unit string, path dbus.ObjectPath) {
+	t.Helper()
+	m.mu.Lock()
+	m.loaded[unit] = false
+	m.mu.Unlock()
+	m.announce(t, unit, path)
+}
+
+func (m *userManager) announce(t *testing.T, unit string, path dbus.ObjectPath) {
+	t.Helper()
 	if !m.subscribed.Load() {
 		return
 	}
 	if err := m.conn.Emit(systemdPath, systemdManager+".UnitNew", unit, path); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func (m *userManager) reloadCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.reloads
 }
 
 func TestWatchLaunchesReportsOnlyTheWatchersScope(t *testing.T) {
@@ -293,11 +357,17 @@ func TestWatchLaunchesReportsOnlyTheWatchersScope(t *testing.T) {
 	defer conn.Close()
 
 	const units = "/org/freedesktop/systemd1/unit/"
-	manager := &userManager{conn: conn, descriptions: map[dbus.ObjectPath]string{
-		units + "terminal":  "Terminal",
-		units + "lookalike": watcherDescription + "-extra",
-		units + "watcher":   watcherDescription,
-	}}
+	manager := &userManager{
+		conn:   conn,
+		units:  map[string]dbus.ObjectPath{},
+		loaded: map[string]bool{},
+		descriptions: map[dbus.ObjectPath]string{
+			units + "terminal":  "Terminal",
+			units + "lookalike": watcherDescription + "-extra",
+			units + "service":   watcherDescription,
+			units + "watcher":   watcherDescription,
+		},
+	}
 	if err := conn.Export(manager, systemdPath, systemdManager); err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +386,7 @@ func TestWatchLaunchesReportsOnlyTheWatchersScope(t *testing.T) {
 
 	manager.launch(t, "terminal.scope", units+"terminal")
 	manager.launch(t, "lookalike.scope", units+"lookalike")
-	manager.launch(t, "watcher.service", units+"watcher")
+	manager.launch(t, "watcher.service", units+"service")
 	select {
 	case <-launches:
 		t.Fatal("reported a unit that is not the watcher's scope")
@@ -327,6 +397,16 @@ func TestWatchLaunchesReportsOnlyTheWatchersScope(t *testing.T) {
 	expectLaunch(t, launches)
 	manager.launch(t, "gone.scope", units+"gone")
 	expectLaunch(t, launches)
+
+	manager.collect(t, "watcher.scope", units+"watcher")
+	select {
+	case <-launches:
+		t.Fatal("reported a watcher scope systemd already unloaded")
+	case <-time.After(300 * time.Millisecond):
+	}
+	if reloads := manager.reloadCount(); reloads != 0 {
+		t.Fatalf("reloaded an unloaded unit %d times", reloads)
+	}
 
 	stopBus()
 	select {

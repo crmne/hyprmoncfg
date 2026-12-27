@@ -2,6 +2,7 @@ package omarchywatch
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -43,8 +44,8 @@ func watchLaunches(ctx context.Context) <-chan struct{} {
 				if !ok {
 					return
 				}
-				path, ok := newScope(signal)
-				if !ok || !describesWatcher(ctx, conn, path) {
+				name, ok := newScope(signal)
+				if !ok || !describesWatcher(ctx, conn, name) {
 					continue
 				}
 				select {
@@ -79,8 +80,8 @@ func subscribeToUnits(ctx context.Context, conn *dbus.Conn) error {
 		CallWithContext(ctx, systemdManager+".Subscribe", 0).Err
 }
 
-// newScope returns the object path of the scope a UnitNew signal announces.
-func newScope(signal *dbus.Signal) (dbus.ObjectPath, bool) {
+// newScope returns the unit name of the scope a UnitNew signal announces.
+func newScope(signal *dbus.Signal) (string, bool) {
 	if signal == nil || signal.Name != systemdManager+".UnitNew" || len(signal.Body) != 2 {
 		return "", false
 	}
@@ -88,17 +89,29 @@ func newScope(signal *dbus.Signal) (dbus.ObjectPath, bool) {
 	if !ok || !strings.HasSuffix(name, ".scope") {
 		return "", false
 	}
-	path, ok := signal.Body[1].(dbus.ObjectPath)
-	return path, ok
+	return name, true
 }
 
-// describesWatcher also accepts a scope whose description cannot be read, so
-// that a failed read costs one check rather than a missed watcher.
-func describesWatcher(ctx context.Context, conn *dbus.Conn, path dbus.ObjectPath) bool {
+// describesWatcher reports whether the scope is Omarchy's monitor watcher. A
+// loaded scope whose description cannot be read still counts as a possible
+// watcher, so a failed read costs one check rather than a missed one. A scope
+// systemd has already unloaded is skipped: a property read on its object path
+// loads the unit again, and systemd announces that load with UnitNew, which
+// brings this loop straight back to the same scope. Other lookup errors keep
+// the failed-read fallback.
+func describesWatcher(ctx context.Context, conn *dbus.Conn, name string) bool {
 	ctx, cancel := context.WithTimeout(ctx, systemdCallLimit)
 	defer cancel()
+	var path dbus.ObjectPath
+	err := conn.Object(systemdName, systemdPath).
+		CallWithContext(ctx, systemdManager+".GetUnit", 0, name).
+		Store(&path)
+	if err != nil {
+		var dbusErr dbus.Error
+		return !errors.As(err, &dbusErr) || dbusErr.Name != systemdName+".NoSuchUnit"
+	}
 	var description string
-	err := conn.Object(systemdName, path).
+	err = conn.Object(systemdName, path).
 		CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0, systemdName+".Unit", "Description").
 		Store(&description)
 	return err != nil || description == watcherDescription
